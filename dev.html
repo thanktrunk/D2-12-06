@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Căn hộ 3D</title>
+<style>
+  :root { color-scheme: dark; --bg: #171a20e6; --line: #ffffff24; --hi: #e3c43c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; overflow: hidden; background: #11151d; color: #f3efe6; font: 14px/1.4 system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; display: block; touch-action: none; }
+  button, label { font: inherit; color: inherit; }
+  button { background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 7px 11px; cursor: pointer; white-space: nowrap; }
+  button:hover { background: #ffffff18; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--hi); outline-offset: 1px; }
+  button[aria-pressed=true] { background: var(--hi); color: #1c1a10; }
+  .bar { position: fixed; left: 12px; right: 12px; display: flex; gap: 4px; width: fit-content; max-width: calc(100% - 24px); margin-inline: auto; padding: 5px; background: var(--bg); border: 1px solid var(--line); border-radius: 11px; overflow-x: auto; scrollbar-width: none; }
+  #top { top: 12px; align-items: center; } #rooms { bottom: 12px; }
+  #top label { display: flex; align-items: center; gap: 8px; padding: 0 10px; white-space: nowrap; }
+  #cut { width: 90px; accent-color: var(--hi); }
+  #hint { position: fixed; bottom: 68px; left: 0; right: 0; text-align: center; pointer-events: none; text-shadow: 0 1px 4px #000; }
+  .tag { position: fixed; left: 0; top: 0; padding: 2px 8px; border-radius: 5px; background: var(--bg); font-size: 12px; pointer-events: none; white-space: nowrap; }
+  #go { position: fixed; right: 18px; bottom: 100px; width: 62px; height: 62px; border-radius: 50%; background: var(--bg); border-color: var(--line); font-size: 22px; touch-action: none; display: none; }
+  @media (pointer: coarse) { body.walk #go { display: block; } }
+  body.walk #cutWrap, body.walk .tag { display: none; }
+  #load { position: fixed; inset: 0; z-index: 10; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; background: #11151d; transition: opacity .6s, visibility .6s; }
+  #load.done { opacity: 0; visibility: hidden; }
+  #load svg { height: min(46dvh, 340px); max-width: 80vw; overflow: visible; fill: none; stroke-width: .11; stroke-linecap: square; }
+  #load .plan { stroke: #ffffff1c; } #load .ink { stroke: var(--hi); stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .35s ease-out; }
+  #load p { margin: 0; max-width: 34ch; min-height: 2.8em; } #load b { display: block; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #load button { display: none; background: var(--hi); color: #1c1a10; } #load.fail button { display: block; } #load.fail b { display: none; } #load.fail .ink { stroke: #e0705a; }
+  body.loading > :not(#load) { visibility: hidden; }
+  @media (prefers-reduced-motion: reduce) { #load, #load .ink { transition: none; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
+  "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
+  "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+} }
+</script>
+</head>
+<body class="loading">
+<div id="load" role="progressbar" aria-label="Đang tải căn hộ 3D" aria-valuemin="0" aria-valuemax="100">
+  <svg viewBox="-.2 -3.3 7.8 11" aria-hidden="true"><path class="plan" d="M0 5.9V-2.2H2.6V-3.1H5.84V-1.7H7.4V7.5H0V6.75M0 0H.3M1.35 0H2.9M3.7 0H6.4M7.2 0H7.4M1.6 -2.2V-1.75M1.6 -1V0M2.6 -2.2V0M5.84 -1.7V0M3.95 0V4.1H4.45M5.25 4.1H6.45M7.2 4.1H7.4M5.5 4.1V7.5M3.95 7.5V5.25H4.65M5.35 5.25H5.5"/><path class="ink" pathLength="1" d="M0 5.9V-2.2H2.6V-3.1H5.84V-1.7H7.4V7.5H0V6.75M0 0H.3M1.35 0H2.9M3.7 0H6.4M7.2 0H7.4M1.6 -2.2V-1.75M1.6 -1V0M2.6 -2.2V0M5.84 -1.7V0M3.95 0V4.1H4.45M5.25 4.1H6.45M7.2 4.1H7.4M5.5 4.1V7.5M3.95 7.5V5.25H4.65M5.35 5.25H5.5"/></svg>
+  <p><b></b><span></span></p>
+  <button type="button" onclick="location.reload()">Thử lại</button>
+</div>
+<script>
+  // Màn hình chờ: chạy trước khi three.js tải xong nên không phụ thuộc thư viện nào
+  const loading = (() => {
+    const box = document.getElementById("load"), ink = box.querySelector(".ink"), num = box.querySelector("b"), text = box.querySelector("span");
+    let now = 0, over = false;
+    const step = (v, label) => { if (over) return; now = Math.max(now, v); ink.style.strokeDashoffset = 1 - now; num.textContent = Math.round(now * 100) + "%"; box.setAttribute("aria-valuenow", Math.round(now * 100)); if (label) text.textContent = label; };
+    step(0.02, "Đang tải thư viện 3D");
+    const creep = setInterval(() => step(now + (0.24 - now) * 0.06), 120); // chưa biết dung lượng thư viện: nhích dần tới 24%
+    const fail = (why, net = !navigator.onLine) => { if (over) return; over = true; clearInterval(creep); console.error(why); box.classList.add("fail"); box.setAttribute("role", "alert"); text.textContent = net ? "Không tải được thư viện three.js. Hãy kiểm tra kết nối internet rồi thử lại." : "Không mở được mô hình 3D. Hãy thử lại hoặc dùng Chrome, Edge, Safari bản mới."; };
+    addEventListener("error", (e) => fail(e.error ?? e.message)); addEventListener("unhandledrejection", (e) => fail(e.reason));
+    return { step: (v, label) => { clearInterval(creep); step(v, label); return new Promise((r) => setTimeout(r, 16)); }, fail, done: () => { step(1, "Mời vào nhà"); over = true; document.body.classList.remove("loading"); box.classList.add("done"); setTimeout(() => box.remove(), 800); } };
+  })();
+</script>
+<div id="top" class="bar">
+  <button id="bOrbit" aria-pressed="true">Tổng thể</button>
+  <button id="bPlan">Mặt bằng</button>
+  <button id="bWalk" aria-pressed="false">Đi bộ</button>
+  <button id="bNight" aria-pressed="false">Ban đêm</button>
+  <label id="cutWrap">Cắt tường <input id="cut" type="range" min="0.4" max="2.75" step="0.05" value="2.75"></label>
+  <button id="bSave">Tải GLB</button>
+</div>
+<div id="hint"></div>
+<nav id="rooms" class="bar" aria-label="Phòng"></nav>
+<button id="go" aria-label="Đi tới">▲</button>
+<script type="module" onerror="loading.fail('Không tải được three.js', true)">
+import * as THREE from "three";
+import { pass, mrt, normalView, positionView, screenUV, builtinAOContext, reflector, float, vec3 } from "three/tsl";
+import { ao } from "three/addons/tsl/display/GTAONode.js";
+import { denoise } from "three/addons/tsl/display/DenoiseNode.js";
+import { bloom } from "three/addons/tsl/display/BloomNode.js";
+import { LightProbeGrid } from "three/addons/lighting/LightProbeGrid.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { createApartment, prepareMaterials, ROOMS, ceilAt } from "./apartment.js";
+
+const $ = (id) => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+await loading.step(0.25, "Đang khởi động đồ hoạ");
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: query.has("webgl") });
+await renderer.init();
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+document.body.prepend(renderer.domElement);
+const canvas = renderer.domElement;
+
+const scene = new THREE.Scene();
+const materials = await prepareMaterials((t) => loading.step(0.28 + t * 0.42, "Đang tạo vân gỗ, đá và vải"));
+await loading.step(0.72, "Đang bày đồ đạc");
+const apt = createApartment({ materials, tidy: !query.has("nhuanh") }); // ?nhuanh: để lộn xộn y như ảnh chụp
+await loading.step(0.86, "Đang bật đèn");
+const house = new THREE.ClippingGroup(); // cho thanh "Cắt tường"
+house.enabled = false; house.add(apt.root); scene.add(house);
+const fan = apt.root.getObjectByName("QuatTran");
+fan.traverse((o) => (o.castShadow = false));
+const dome = apt.root.getObjectByName("DenOpTran");
+const center = new THREE.Vector3(3.7, 0.6, 2.2);
+
+/* ánh sáng trực tiếp: nắng + đèn chính có bóng + đèn âm trần rọi tường */
+const once = (l) => { l.shadow.autoUpdate = false; l.shadow.needsUpdate = true; };
+const sun = new THREE.DirectionalLight(0xfff0d8, 4);
+sun.position.set(-4, 13, -5); sun.target.position.copy(center);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.normalBias = 0.025; sun.shadow.bias = -0.0003; sun.shadow.radius = 2;
+Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
+once(sun); scene.add(sun, sun.target);
+for (const k of ["wall", "ceiling"]) apt.materials[k].shadowSide = THREE.DoubleSide; // đổ bóng từ mặt ngoài, nắng không rò ở mép tường
+const WARM = 0xffecd4;
+const bulbs = [[1.9, 1.7, 5.5], [2.0, 5.3, 5.5], [5.6, 2.3, 5.5], [4.3, -1.5, 5.8]].map(([x, z, power]) => {
+  const l = new THREE.PointLight(WARM, power, 9, 2); l.position.set(x, 2.33, z); l.userData.power = power;
+  l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.normalBias = 0.03; l.shadow.bias = -0.002; l.shadow.radius = 4; once(l);
+  scene.add(l); return l;
+});
+for (const [x, z] of apt.lampSpots) { // chùm hẹp nên không lọt qua tường
+  const l = new THREE.SpotLight(WARM, 0, 3.4, 0.72, 1, 2); l.position.set(x, ceilAt(x, z) - 0.04, z); l.target.position.set(x, 0, z); l.userData.power = (x > 3.95 && z > 5) || (z < -0.1 && x < 1.6) ? 24 : 9; scene.add(l, l.target); bulbs.push(l);
+}
+
+/* ánh sáng gián tiếp: lưới đầu dò nướng một lần mỗi khi đổi ngày/đêm */
+const grid = new LightProbeGrid(7.5, 2.7, 10.7, 10, 4, 14);
+grid.position.set(3.7, 1.35, 2.2); scene.add(grid);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const bigItems = new Set(["Tuong", "San", "Tran", "Sofa", "ThamTrai", "VachTV", "KeKhungGo", "TuBepDuoi", "TuBepTren", "TuLanh", "KeGiay", "GiuongNgu", "TuQuanAo", "HocTuongPhongNgu", "BanAn", "TuPhongLamViec", "BanPhongLamViec", "CuaChinh"]);
+function bakeLight() {
+  const hidden = apt.root.children.filter((o) => o.visible && !bigItems.has(o.name));
+  const spec = scene.environmentIntensity; scene.environment = null;
+  hidden.forEach((o) => (o.visible = false)); mirrorOn(false);
+  grid.bake(renderer, scene, { bounces: 2, cubemapSize: 8, near: 0.004, far: 60 });
+  hidden.forEach((o) => (o.visible = true));
+  // phản chiếu: chụp chính căn phòng đang đứng làm bản đồ môi trường
+  envRT?.dispose();
+  envRT = pmrem.fromScene(scene, 0, 0.05, 80, { size: 256, position: envAt });
+  scene.environment = envRT.texture;
+  for (const k of ["steel", "chrome", "mirror", "screen", "blue", "ceramic", "rail", "fridge"]) { const m = apt.materials[k], first = !m.envMap; m.envMap = envRT.texture; m.envMapIntensity = m.metalness > 0.4 ? 1.1 : 0.6; if (first) m.needsUpdate = true; } scene.environmentIntensity = spec; mirrorOn(true);
+}
+let envRT = null; const envAt = new THREE.Vector3(2.2, 1.5, 3.4);
+
+/* sàn đá bóng: phản chiếu phẳng theo góc nhìn (Fresnel) */
+const mirrorNode = reflector({ resolutionScale: 0.5, bounces: false, generateMipmaps: true });
+mirrorNode.target.rotateX(-Math.PI / 2); scene.add(mirrorNode.target);
+const facing = normalView.dot(positionView.normalize().negate()).clamp(0, 1);
+const mirrorAmount = float(0.06).add(float(0.75).mul(facing.oneMinus().pow(3)));
+const polished = [apt.materials.marble];
+const swaps = new Map();
+for (const src of polished) {
+  const n = new THREE.MeshStandardNodeMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(n, src); n.name = src.name;
+  n.normalScale.copy(src.normalScale); n.emissiveNode = mirrorNode.level(1.6).rgb.mul(mirrorAmount); swaps.set(src, n);
+}
+const polishedMeshes = []; apt.root.traverse((o) => { if (swaps.has(o.material)) polishedMeshes.push([o, o.material]); });
+function mirrorOn(on) { for (const [o, src] of polishedMeshes) o.material = on ? swaps.get(src) : src; }
+
+/* bầu trời + thành phố ngoài cửa sổ (chỉ hiện khi đi bộ) */
+const city = new THREE.Group();
+const skyTex = { day: null, night: null };
+{
+  const cv = (w, h, f) => { const c = document.createElement("canvas"); c.width = w; c.height = h; f(c.getContext("2d")); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const grad = (stops) => { const t = cv(16, 512, (g) => { const q = g.createLinearGradient(0, 0, 0, 512); stops.forEach(([a, c]) => q.addColorStop(a, c)); g.fillStyle = q; g.fillRect(0, 0, 16, 512); }); t.mapping = THREE.EquirectangularReflectionMapping; return t; };
+  skyTex.day = grad([[0, "#5f93cf"], [0.42, "#bcd6ec"], [0.5, "#eef1ee"], [0.52, "#b9bdb8"], [1, "#8d9088"]]);
+  skyTex.night = grad([[0, "#03060f"], [0.4, "#0a1428"], [0.49, "#2a2e3a"], [0.51, "#14161c"], [1, "#07080b"]]);
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const mk = (lit) => { seed = 11; return cv(512, 1024, (g) => {
+    g.fillStyle = lit ? "#000" : "#b7ab98"; g.fillRect(0, 0, 512, 1024);
+    for (let y = 0; y < 1024; y += 32) for (let x = 0; x < 512; x += 64) {
+      const a = rnd(), b = rnd(), balcony = (x / 64) % 4 === 1;
+      if (lit) { if (a < 0.4) { g.fillStyle = ["#ffd796", "#ffe9c4", "#dfeaff", "#8fb4ff"][Math.floor(b * 4)]; g.globalAlpha = 0.25 + rnd() * 0.75; g.fillRect(x + 12, y + 7, balcony ? 40 : 24, 17); g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(x + 23, y + 7, 2, 17); } else rnd(); }
+      else { rnd(); g.fillStyle = "#9d917f"; g.fillRect(x, y, 512, 2); g.fillStyle = a < 0.4 ? "#71808c" : "#4b5661"; g.fillRect(x + 12, y + 7, balcony ? 40 : 24, 17); g.fillStyle = "#d8d0c0"; g.fillRect(x + 23, y + 7, 2, 17); if (balcony) { g.fillStyle = "#857a6b"; g.fillRect(x + 6, y + 20, 52, 8); } }
+    }
+  }); };
+  const day = new THREE.MeshBasicMaterial({ map: mk(false) }), nightMat = new THREE.MeshBasicMaterial({ map: mk(true) });
+  [[-15, -58, 17, 46], [6, -52, 18, 60], [27, -64, 18, 50], [46, -40, 16, 58], [-40, -44, 16, 38], [-6, -110, 30, 52], [38, -120, 34, 60]].forEach(([x, z, w, h]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 12), day); m.position.set(x, h / 2 - 34, z); city.add(m); });
+  city.userData = { day, night: nightMat }; scene.add(city);
+}
+
+/* camera */
+const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 200);
+const orbit = new OrbitControls(camera, canvas);
+orbit.enableDamping = true; orbit.maxPolarAngle = 1.5; orbit.minDistance = 2; orbit.maxDistance = 35;
+
+let mode = "orbit", night = false, yaw = 0, pitch = 0, fly = null;
+const keys = new Set();
+const ease = (t) => t * t * (3 - 2 * t);
+
+function flyTo(pos, look, fov) {
+  const m = new THREE.Matrix4().lookAt(pos, look, camera.up);
+  const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  fly = { t: instant ? 1 : 0, p0: camera.position.clone(), p1: pos.clone(), q0: camera.quaternion.clone(), q1: new THREE.Quaternion().setFromRotationMatrix(m), f0: camera.fov, f1: fov, look: look.clone() };
+  orbit.enabled = false;
+}
+const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 2.75);
+house.clippingPlanes = [clip];
+let baked = "", settled = false;
+function setMode(next) {
+  mode = next;
+  const walk = mode === "walk";
+  document.body.classList.toggle("walk", walk);
+  $("bOrbit").setAttribute("aria-pressed", !walk); $("bWalk").setAttribute("aria-pressed", walk);
+  apt.ceiling.visible = apt.lamps.visible = fan.visible = dome.visible = city.visible = walk;
+  house.enabled = !walk && clip.constant < 2.75;
+  $("hint").textContent = walk ? (matchMedia("(pointer: coarse)").matches ? "Kéo để nhìn quanh, giữ ▲ để đi tới" : "Kéo chuột để nhìn, phím W A S D để đi, Shift để đi nhanh") : "Kéo để xoay, cuộn để phóng to, bấm tên phòng để vào xem";
+  light();
+}
+function light() {
+  const walk = mode === "walk", key = `${walk}|${night}`;
+  $("bNight").setAttribute("aria-pressed", night);
+  if (key === baked) return; baked = key; settled = false; // nướng lại lần nữa khi bóng đổ của chế độ mới đã vẽ xong
+  scene.background = walk ? skyTex[night ? "night" : "day"] : new THREE.Color(night ? 0x11151d : 0xd3d9de);
+  scene.backgroundIntensity = night || !walk ? 1 : 1.6;
+  sun.intensity = night ? 0 : walk ? 5 : 3.4;
+  for (const b of bulbs) b.intensity = b.userData.power * (night ? 1 : walk ? 0.3 : 0.0001);
+  for (const b of city.children) b.material = city.userData[night ? "night" : "day"];
+  scene.environmentIntensity = 0.3; grid.intensity = night ? 0.75 : 1.25;
+  renderer.toneMappingExposure = night ? 1.1 : walk ? 1.6 : 0.85;
+  for (const l of [sun, ...bulbs]) if (l.castShadow) l.shadow.needsUpdate = true;
+  bakeLight(); wake();
+}
+function overview(plan) {
+  setMode("orbit");
+  const k = Math.max(1, (plan ? 0.8 : 1.3) / camera.aspect);
+  flyTo(plan ? new THREE.Vector3(3.7, 18.5 * k, 2.31) : new THREE.Vector3(3.7 - 5.5 * k, 11 * k, 2.2 + 9.5 * k), plan ? new THREE.Vector3(3.7, 0, 2.3) : center, 45);
+}
+function enter(room) {
+  setMode("walk");
+  flyTo(new THREE.Vector3(room.eye[0], 1.55, room.eye[1]), new THREE.Vector3(...room.look), 68);
+}
+
+for (const r of ROOMS) {
+  if (r.hidden) continue;
+  const b = document.createElement("button"); b.textContent = r.name; b.onclick = () => enter(r); $("rooms").append(b);
+  r.tag = document.createElement("div"); r.tag.className = "tag"; r.tag.textContent = r.name; document.body.append(r.tag);
+}
+$("bOrbit").onclick = () => overview(false);
+$("bPlan").onclick = () => overview(true);
+$("bWalk").onclick = () => enter(ROOMS[0]);
+$("bNight").onclick = () => { night = !night; light(); };
+$("cut").oninput = (e) => { clip.constant = +e.target.value; house.enabled = clip.constant < 2.75; wake(); };
+
+async function exportGLB() {
+  const { GLTFExporter } = await import("three/addons/exporters/GLTFExporter.js");
+  mirrorOn(false);
+  const parts = [apt.ceiling, apt.lamps, fan, dome], was = parts.map((o) => o.visible);
+  parts.forEach((o) => (o.visible = true));
+  try { return await new GLTFExporter().parseAsync(apt.root, { binary: true }); }
+  finally { mirrorOn(true); parts.forEach((o, i) => (o.visible = was[i])); }
+}
+$("bSave").onclick = async () => {
+  const url = URL.createObjectURL(new Blob([await exportGLB()], { type: "model/gltf-binary" }));
+  Object.assign(document.createElement("a"), { href: url, download: "apartment.glb" }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+
+/* đi bộ */
+const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+addEventListener("keydown", (e) => { if (mode === "walk" && (MOVE[e.code] || e.key === "Shift")) { keys.add(e.code); if (e.code.startsWith("Arrow")) e.preventDefault(); } });
+addEventListener("keyup", (e) => keys.delete(e.code));
+addEventListener("blur", () => keys.clear());
+$("go").onpointerdown = (e) => { e.target.setPointerCapture(e.pointerId); keys.add("KeyW"); };
+$("go").onpointerup = $("go").onpointercancel = () => keys.delete("KeyW");
+let drag = null;
+canvas.addEventListener("pointerdown", (e) => { if (mode === "walk") { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); } });
+canvas.addEventListener("pointermove", (e) => {
+  if (!drag || mode !== "walk" || fly) return;
+  yaw += (e.clientX - drag[0]) * 0.0042; pitch = THREE.MathUtils.clamp(pitch + (e.clientY - drag[1]) * 0.0042, -1.3, 1.3);
+  drag = [e.clientX, e.clientY];
+});
+for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, () => (drag = null));
+
+const RAD = 0.17;
+const blocked = (x, z) => apt.colliders.some((c) => x > c.x0 - RAD && x < c.x1 + RAD && z > c.z0 - RAD && z < c.z1 + RAD);
+function walk(dt) {
+  let r = 0, f = 0;
+  for (const k of keys) if (MOVE[k]) { r += MOVE[k][0]; f += MOVE[k][1]; }
+  if (r || f) {
+    const s = (keys.has("ShiftLeft") || keys.has("ShiftRight") ? 3.2 : 1.6) * dt / Math.hypot(r, f), p = camera.position;
+    const dx = (r * Math.cos(yaw) - f * Math.sin(yaw)) * s, dz = (-r * Math.sin(yaw) - f * Math.cos(yaw)) * s;
+    const stuck = blocked(p.x, p.z); // nếu lỡ đứng trong vật thì cho đi ra
+    if (stuck || !blocked(p.x + dx, p.z)) p.x += dx;
+    if (stuck || !blocked(p.x, p.z + dz)) p.z += dz;
+  }
+  camera.rotation.set(pitch, yaw, 0, "YXZ");
+}
+
+const v = new THREE.Vector3();
+function tags() {
+  for (const r of ROOMS) if (r.tag) {
+    v.set(r.label[0], 1.5, r.label[1]).project(camera);
+    r.tag.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px) translate(-50%,-50%)`;
+  }
+}
+function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); wake(); }
+addEventListener("resize", resize);
+
+/* hậu kỳ: che khuất môi trường (AO) chỉ tác động ánh sáng gián tiếp + quầng sáng đèn nhẹ */
+const pipeline = new THREE.RenderPipeline(renderer);
+const pre = pass(scene, camera, { samples: 0 }); pre.transparent = false; pre.setMRT(mrt({ output: normalView }));
+const aoPass = ao(pre.getTextureNode("depth"), pre.getTextureNode(), camera);
+aoPass.radius.value = 0.45; aoPass.scale.value = 1.8; aoPass.resolutionScale = 0.6;
+const smoothAO = denoise(aoPass.getTextureNode(), { depth: pre.getTextureNode("depth"), normal: pre.getTextureNode(), camera });
+const main = pass(scene, camera);
+main.contextNode = builtinAOContext(smoothAO.getTextureNode().sample(screenUV).r);
+const color = main.getTextureNode("output");
+const glow = bloom(color, 0.12, 0.5, 1.2);
+pipeline.outputNode = color.add(glow);
+
+// cảnh tĩnh: chỉ vẽ khi camera hoặc ánh sáng đổi
+let awake = 30; const lastView = new THREE.Matrix4(), lastProj = new THREE.Matrix4();
+function wake() { awake = 8; }
+
+const viewer = (window.viewer = { frames: 0 });
+const timer = new THREE.Timer(); timer.connect(document);
+renderer.setAnimationLoop(() => {
+  timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
+  if (fly) {
+    fly.t = Math.min(1, fly.t + dt / 1.3); const e = ease(fly.t);
+    camera.position.lerpVectors(fly.p0, fly.p1, e); camera.quaternion.slerpQuaternions(fly.q0, fly.q1, e);
+    camera.fov = THREE.MathUtils.lerp(fly.f0, fly.f1, e); camera.updateProjectionMatrix();
+    if (fly.t === 1) {
+      if (mode === "orbit") { orbit.target.copy(fly.look); orbit.enabled = true; }
+      else { const a = new THREE.Euler().setFromQuaternion(fly.q1, "YXZ"); yaw = a.y; pitch = a.x; }
+      fly = null;
+    }
+  } else if (mode === "orbit") orbit.update(); else walk(dt);
+  if (mode === "orbit") tags();
+  camera.updateMatrixWorld();
+  if (!lastView.equals(camera.matrixWorld) || !lastProj.equals(camera.projectionMatrix)) { lastView.copy(camera.matrixWorld); lastProj.copy(camera.projectionMatrix); wake(); }
+  // bấm vào phòng khi trang còn khởi động thì lần nướng đầu thiếu sáng: nướng lại một lần khi đã ổn định
+  if (!settled && awake === 0 && !fly) { settled = true; for (const l of [sun, ...bulbs]) if (l.castShadow) l.shadow.needsUpdate = true; bakeLight(); wake(); loading.done(); }
+  if (awake > 0) { awake--; glow.strength.value = mode === "walk" ? 0.12 : 0; pipeline.render(); viewer.frames++; }
+});
+
+resize();
+camera.position.set(-6, 15, 16); camera.lookAt(center);
+overview(false); fly.t = 0.9999;
+Object.assign(viewer, { bakeLight, wake, THREE, scene, grid, bulbs, sun, aoPass, apt, camera, renderer, enter, overview, exportGLB, ROOMS, blocked, skip: () => fly && (fly.t = 0.9999), look: (p, l, f = 68) => { setMode("walk"); flyTo(new THREE.Vector3(...p), new THREE.Vector3(...l), f); fly.t = 0.9999; } });
+</script>
+</body>
+</html>
