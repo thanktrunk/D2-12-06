@@ -20,8 +20,11 @@
   #cut { width: 90px; accent-color: var(--hi); }
   #hint { position: fixed; bottom: 68px; left: 0; right: 0; text-align: center; pointer-events: none; text-shadow: 0 1px 4px #000; }
   .tag { position: fixed; left: 0; top: 0; padding: 2px 8px; border-radius: 5px; background: var(--bg); font-size: 12px; pointer-events: none; white-space: nowrap; }
-  #go { position: fixed; right: 18px; bottom: 100px; width: 62px; height: 62px; border-radius: 50%; background: var(--bg); border-color: var(--line); font-size: 22px; touch-action: none; display: none; }
-  @media (pointer: coarse) { body.walk #go { display: block; } }
+  #stick { position: fixed; left: 22px; bottom: 104px; width: 124px; height: 124px; border-radius: 50%; background: #171a2080; border: 1px solid #ffffff55; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; display: none; }
+  #stick i { position: absolute; inset: 34px; border-radius: 50%; background: #f3efe6d9; box-shadow: 0 2px 8px #0008; pointer-events: none; }
+  #stick.on i { background: var(--hi); }
+  @media (pointer: coarse) { body.walk #stick { display: block; } button { padding: 11px 12px; } #hint { bottom: 76px; padding: 0 12px; } }
+  @media (max-width: 600px) { .bar { gap: 0; font-size: 13px; } .bar button { padding-inline: 8px; } #hint { font-size: 13px; text-wrap: balance; } .tag { font-size: 10px; padding: 1px 5px; } }
   body.walk #cutWrap, body.walk .tag { display: none; }
   #load { position: fixed; inset: 0; z-index: 10; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; background: #11151d; transition: opacity .6s, visibility .6s; }
   #load.done { opacity: 0; visibility: hidden; }
@@ -43,7 +46,7 @@
 </head>
 <body class="loading">
 <div id="load" role="progressbar" aria-label="Đang tải căn hộ 3D" aria-valuemin="0" aria-valuemax="100">
-  <svg viewBox="-.2 -3.3 7.8 11" aria-hidden="true"><path class="plan" d="M0 5.9V-2.2H2.6V-3.1H5.84V-1.7H7.4V7.5H0V6.75M0 0H.3M1.35 0H2.9M3.7 0H6.4M7.2 0H7.4M1.6 -2.2V-1.75M1.6 -1V0M2.6 -2.2V0M5.84 -1.7V0M3.95 0V4.1H4.45M5.25 4.1H6.45M7.2 4.1H7.4M5.5 4.1V7.5M3.95 7.5V5.25H4.65M5.35 5.25H5.5"/><path class="ink" pathLength="1" d="M0 5.9V-2.2H2.6V-3.1H5.84V-1.7H7.4V7.5H0V6.75M0 0H.3M1.35 0H2.9M3.7 0H6.4M7.2 0H7.4M1.6 -2.2V-1.75M1.6 -1V0M2.6 -2.2V0M5.84 -1.7V0M3.95 0V4.1H4.45M5.25 4.1H6.45M7.2 4.1H7.4M5.5 4.1V7.5M3.95 7.5V5.25H4.65M5.35 5.25H5.5"/></svg>
+  <svg viewBox="-.2 -3.3 7.8 11" aria-hidden="true"><path class="plan" d="M0 5.9V-2.2H2.6V-3.1H5.84V-1.7H7.4V7.5H0V6.75M0 0H.3M1.35 0H2.9M3.7 0H6.4M7.2 0H7.4M1.6 -2.2V-1.75M1.6 -1V0M2.6 -2.2V0M5.84 -1.7V0M3.95 0V4.1H4.45M5.25 4.1H5.92M6.67 4.1H7.4M5.5 4.1V7.5M3.95 7.5V5.25H4.65M5.35 5.25H5.5"/><path class="ink" pathLength="1" d="M0 5.9V-2.2H2.6V-3.1H5.84V-1.7H7.4V7.5H0V6.75M0 0H.3M1.35 0H2.9M3.7 0H6.4M7.2 0H7.4M1.6 -2.2V-1.75M1.6 -1V0M2.6 -2.2V0M5.84 -1.7V0M3.95 0V4.1H4.45M5.25 4.1H5.92M6.67 4.1H7.4M5.5 4.1V7.5M3.95 7.5V5.25H4.65M5.35 5.25H5.5"/></svg>
   <p><b></b><span></span></p>
   <button type="button" onclick="location.reload()">Thử lại</button>
 </div>
@@ -70,7 +73,7 @@
 </div>
 <div id="hint"></div>
 <nav id="rooms" class="bar" aria-label="Phòng"></nav>
-<button id="go" aria-label="Đi tới">▲</button>
+<div id="stick" aria-hidden="true"><i></i></div>
 <script type="module" onerror="loading.fail('Không tải được three.js', true)">
 import * as THREE from "three";
 import { pass, mrt, normalView, positionView, screenUV, builtinAOContext, reflector, float, vec3 } from "three/tsl";
@@ -202,7 +205,7 @@ function setMode(next) {
   $("bOrbit").setAttribute("aria-pressed", !walk); $("bWalk").setAttribute("aria-pressed", walk);
   apt.ceiling.visible = apt.lamps.visible = fan.visible = dome.visible = city.visible = walk;
   house.enabled = !walk && clip.constant < 2.75;
-  $("hint").textContent = walk ? (matchMedia("(pointer: coarse)").matches ? "Kéo để nhìn quanh, giữ ▲ để đi tới" : "Kéo chuột để nhìn, phím W A S D để đi, Shift để đi nhanh") : "Kéo để xoay, cuộn để phóng to, bấm tên phòng để vào xem";
+  $("hint").textContent = walk ? (matchMedia("(pointer: coarse)").matches ? "Đẩy cần tròn để đi, kéo màn hình để nhìn" : "Phím mũi tên để đi, W A S D hoặc kéo chuột để nhìn, Shift để đi nhanh") : `Kéo để xoay, ${matchMedia("(pointer: coarse)").matches ? "chụm hai ngón" : "cuộn"} để phóng to, bấm tên phòng để vào xem`;
   light();
 }
 function light() {
@@ -224,9 +227,11 @@ function overview(plan) {
   const k = Math.max(1, (plan ? 0.8 : 1.3) / camera.aspect);
   flyTo(plan ? new THREE.Vector3(3.7, 18.5 * k, 2.31) : new THREE.Vector3(3.7 - 5.5 * k, 11 * k, 2.2 + 9.5 * k), plan ? new THREE.Vector3(3.7, 0, 2.3) : center, 45);
 }
+// màn hình dọc: mở rộng góc nhìn đứng để không bị quá hẹp bề ngang
+const walkFov = () => THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(0.46) / camera.aspect)), 68, 86);
 function enter(room) {
   setMode("walk");
-  flyTo(new THREE.Vector3(room.eye[0], 1.55, room.eye[1]), new THREE.Vector3(...room.look), 68);
+  flyTo(new THREE.Vector3(room.eye[0], 1.55, room.eye[1]), new THREE.Vector3(...room.look), walkFov());
 }
 
 for (const r of ROOMS) {
@@ -255,28 +260,46 @@ $("bSave").onclick = async () => {
 };
 
 /* đi bộ */
-const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
-addEventListener("keydown", (e) => { if (mode === "walk" && (MOVE[e.code] || e.key === "Shift")) { keys.add(e.code); if (e.code.startsWith("Arrow")) e.preventDefault(); } });
+const MOVE = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }; // [ngang, tới]
+const LOOK = { KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1] }; // [xoay trái, ngước lên]
+addEventListener("keydown", (e) => { if (mode === "walk" && !e.metaKey && !e.ctrlKey && !e.altKey && (MOVE[e.code] || LOOK[e.code] || e.key === "Shift")) { keys.add(e.code); if (e.code.startsWith("Arrow")) e.preventDefault(); } });
 addEventListener("keyup", (e) => keys.delete(e.code));
 addEventListener("blur", () => keys.clear());
-$("go").onpointerdown = (e) => { e.target.setPointerCapture(e.pointerId); keys.add("KeyW"); };
-$("go").onpointerup = $("go").onpointercancel = () => keys.delete("KeyW");
-let drag = null;
-canvas.addEventListener("pointerdown", (e) => { if (mode === "walk") { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); } });
+// cần điều khiển ảo (màn hình chạm): đẩy hướng nào đi hướng đó, đẩy càng xa đi càng nhanh
+const stick = { x: 0, y: 0, id: null }, pad = $("stick"), knob = pad.firstElementChild;
+function push(e) {
+  const b = pad.getBoundingClientRect(), R = b.width / 2 - 20;
+  let x = (e.clientX - b.left - b.width / 2) / R, y = (e.clientY - b.top - b.height / 2) / R;
+  const n = Math.hypot(x, y); if (n > 1) { x /= n; y /= n; }
+  knob.style.transform = `translate(${x * R}px, ${y * R}px)`;
+  const dead = n < 0.15; stick.x = dead ? 0 : x; stick.y = dead ? 0 : -y;
+}
+function release(e) { if (e && e.pointerId !== stick.id) return; stick.x = stick.y = 0; stick.id = null; knob.style.transform = ""; pad.classList.remove("on"); }
+pad.addEventListener("pointerdown", (e) => { if (stick.id !== null) return; stick.id = e.pointerId; pad.setPointerCapture(e.pointerId); pad.classList.add("on"); push(e); });
+pad.addEventListener("pointermove", (e) => { if (e.pointerId === stick.id) push(e); });
+for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(n, release);
+pad.addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("blur", () => release());
+
+let drag = null; // [x, y, ngón đang kéo]
+canvas.addEventListener("pointerdown", (e) => { if (mode === "walk" && !drag) { drag = [e.clientX, e.clientY, e.pointerId]; canvas.setPointerCapture(e.pointerId); } });
 canvas.addEventListener("pointermove", (e) => {
-  if (!drag || mode !== "walk" || fly) return;
+  if (!drag || drag[2] !== e.pointerId || mode !== "walk" || fly) return;
   yaw += (e.clientX - drag[0]) * 0.0042; pitch = THREE.MathUtils.clamp(pitch + (e.clientY - drag[1]) * 0.0042, -1.3, 1.3);
-  drag = [e.clientX, e.clientY];
+  drag[0] = e.clientX; drag[1] = e.clientY;
 });
-for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, () => (drag = null));
+for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, (e) => { if (drag?.[2] === e.pointerId) drag = null; });
 
 const RAD = 0.17;
 const blocked = (x, z) => apt.colliders.some((c) => x > c.x0 - RAD && x < c.x1 + RAD && z > c.z0 - RAD && z < c.z1 + RAD);
 function walk(dt) {
   let r = 0, f = 0;
+  for (const k of keys) if (LOOK[k]) { yaw += LOOK[k][0] * 1.6 * dt; pitch = THREE.MathUtils.clamp(pitch + LOOK[k][1] * 1.1 * dt, -1.3, 1.3); }
   for (const k of keys) if (MOVE[k]) { r += MOVE[k][0]; f += MOVE[k][1]; }
+  const n = Math.hypot(r, f), v = n ? (keys.has("ShiftLeft") || keys.has("ShiftRight") ? 3.2 : 1.6) / n : 2; // cần ảo: tối đa 2 m/s
+  if (!n) { r = stick.x; f = stick.y; }
   if (r || f) {
-    const s = (keys.has("ShiftLeft") || keys.has("ShiftRight") ? 3.2 : 1.6) * dt / Math.hypot(r, f), p = camera.position;
+    const s = v * dt, p = camera.position;
     const dx = (r * Math.cos(yaw) - f * Math.sin(yaw)) * s, dz = (-r * Math.sin(yaw) - f * Math.cos(yaw)) * s;
     const stuck = blocked(p.x, p.z); // nếu lỡ đứng trong vật thì cho đi ra
     if (stuck || !blocked(p.x + dx, p.z)) p.x += dx;
@@ -292,7 +315,7 @@ function tags() {
     r.tag.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px) translate(-50%,-50%)`;
   }
 }
-function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); wake(); }
+function resize() { camera.aspect = innerWidth / innerHeight; if (mode === "walk" && !fly) camera.fov = walkFov(); camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); wake(); }
 addEventListener("resize", resize);
 
 /* hậu kỳ: che khuất môi trường (AO) chỉ tác động ánh sáng gián tiếp + quầng sáng đèn nhẹ */

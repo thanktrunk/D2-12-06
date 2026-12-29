@@ -9,7 +9,7 @@ import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometr
 export { prepareMaterials };
 export const H = 2.7; // chiều cao trần
 export const HK = 2.61; // trần bếp hạ cấp, từ z = 4.3
-export const ceilAt = (x, z) => (x < 3.9 && z > 4.3 ? HK : H);
+export const ceilAt = (x, z) => ((x < 3.9 && z > 4.3) || (x > 3.95 && z > 0 && z < 4.1) ? HK : H); // bếp và phòng ngủ chính có trần hạ
 const T = 0.1; // độ dày tường
 
 // x0, z0, x1, z1 = mép sàn; view = vị trí mắt + điểm nhìn khi đi vào phòng
@@ -24,7 +24,7 @@ export const ROOMS = [
   { id: "master", name: "Phòng ngủ chính", rect: [3.9, 0, 7.4, 4.1], floor: "wood", label: [5.6, 1.9], eye: [4.85, 3.75], look: [6.3, 0.95, 0.4] },
   { id: "study", name: "Phòng làm việc", rect: [2.6, -3.1, VX, 0], floor: "wood", label: [4.3, -1.6], eye: [3.2, -0.35], look: [4.9, 0.95, -3] },
   { id: "bath1", name: "WC chung", rect: [3.95, 5.25, 5.5, 7.5], floor: "slate", label: [4.75, 6.4], eye: [5.0, 5.55], look: [4.55, 0.7, 7.4] },
-  { id: "bath2", name: "WC phòng ngủ", rect: [5.5, 4.1, 7.4, 7.5], floor: "slate", label: [6.45, 5.8], eye: [6.8, 4.4], look: [6.2, 0.8, 7.4] },
+  { id: "bath2", name: "WC phòng ngủ", rect: [5.5, 4.1, 7.4, 7.5], floor: "slate", label: [6.45, 5.8], eye: [6.3, 4.4], look: [6.45, 0.8, 7.4] },
   { id: "balcony", name: "Ban công cây", rect: [0, -2.2, 1.6, 0], floor: "tile", label: [0.8, -1.1], eye: [0.95, -0.2], look: [0.6, 1.0, -2.2] },
   { id: "laundry", name: "Góc giặt", rect: [1.6, -2.2, 2.6, 0], floor: "tile", label: [2.1, -1.1], eye: [1.95, -0.8], look: [2.25, 0.75, -2.0] },
   { id: "balcony2", name: "Ban công phơi", rect: [VX, -1.7, 7.4, 0], floor: "tile", label: [6.62, -0.85], eye: [6.8, -0.15], look: [6.6, 0.8, -1.7] },
@@ -42,7 +42,7 @@ const WALLS = [
   [2.6, -3.1, VX, -3.1, [[...WIN, 0.7, 2.4]]], // cửa sổ phòng làm việc
   [VX, -3.1, VX, 0],
   [3.95, 0, 3.95, 4.1], // tường TV
-  [3.9, 4.1, 7.4, 4.1, [[4.45, 5.25, 0, 2.1], [6.45, 7.2, 0, 2.1]]],
+  [3.9, 4.1, 7.4, 4.1, [[4.45, 5.25, 0, 2.1], [5.92, 6.67, 0, 2.1]]],
   [5.5, 4.1, 5.5, 7.5],
   [3.9, 5.25, 5.5, 5.25, [[4.65, 5.35, 0, 2.1]]], // cửa WC chung
   [3.95, 5.25, 3.95, 7.5],
@@ -166,6 +166,7 @@ export function createApartment({ materials, tidy = true } = {}) {
   const ceiling = item("Tran", () => {
     for (const r of ROOMS) if (r.rect) { const [x0, z0, x1, z1] = r.rect; box(M.ceiling, x0 - 0.16, x1 + 0.16, H, H + 0.12, z0 - 0.16, z1 + 0.16); }
     box(M.ceiling, 0.05, 3.9, HK, H + 0.01, 4.3, 7.45);
+    for (const [a, b, c, d] of [[4.0, 7.35, 0.05, 3.68], [4.0, 4.3, 3.68, 4.05], [5.4, 7.35, 3.68, 4.05]]) box(M.ceiling, a, b, HK, H + 0.01, c, d); // phòng ngủ: trần hạ, chừa hốc điều hoà
   });
   item("Tuong", () => {
     for (const [x0, z0, x1, z1, open = []] of WALLS) {
@@ -188,7 +189,7 @@ export function createApartment({ materials, tidy = true } = {}) {
     }
     // ốp gạch nâu nửa tường hai WC
     const w = 0.012;
-    for (const [x0, x1, z0, z1, door] of [[4.0, 5.45, 5.3, 7.45, [4.6, 5.4]], [5.55, 7.35, 4.15, 7.45, [6.4, 7.25]]]) {
+    for (const [x0, x1, z0, z1, door] of [[4.0, 5.45, 5.3, 7.45, [4.6, 5.4]], [5.55, 7.35, 4.15, 7.45, [5.87, 6.72]]]) {
       box(M.brownTile, x0, x0 + w, 0, 1.2, z0, z1); box(M.brownTile, x1 - w, x1, 0, 1.2, z0, z1); box(M.brownTile, x0, x1, 0, 1.2, z1 - w, z1);
       box(M.brownTile, x0, door[0], 0, 1.2, z0, z0 + w); box(M.brownTile, door[1], x1, 0, 1.2, z0, z0 + w);
     }
@@ -218,7 +219,7 @@ export function createApartment({ materials, tidy = true } = {}) {
   leaf("CuaPhongLamViec", 2.9, -0.05, 0.8, Math.PI / 2 - 0.05);
   leaf("CuaPhongNguChinh", 4.45, 4.05, 0.8, Math.PI / 2 + 0.1);
   leaf("CuaWCChung", 5.35, 5.3, 0.7, -Math.PI / 2 - 0.02, M.trim, [0.2, 0.85]);
-  leaf("CuaWCNgu", 6.45, 4.15, 0.75, -Math.PI / 2 - 0.1);
+  leaf("CuaWCNgu", 6.67, 4.15, 0.75, -Math.PI / 2 + 0.1);
   leaf("CuaGiat", 1.66, -1.74, 0.36, 0.06, M.trim, [0.2, 1.9]);
   leaf("CuaGiatGap", 1.66, -1.69, 0.36, 0.0, M.trim, [0.2, 1.9]);
 
@@ -363,34 +364,75 @@ export function createApartment({ materials, tidy = true } = {}) {
   item("DieuHoaKhach", () => acUnit(2.0, 2.33, 0.15));
   item("DongHo", () => { lathe(M.walnut, [[0, 0], [0.155, 0], [0.16, 0.02], [0.15, 0.04], [0.135, 0.036], [0.13, 0.02], [0, 0.02]], 0, 0, 0, 48); put(new THREE.CircleGeometry(0.132, 48), M.clock, 0, 0.022, 0, -Math.PI / 2); cbox(M.cream, 0.012, 0.004, 0.075, 0.018, 0.027, 0.032, 0, 0.5); cbox(M.cream, 0.007, 0.004, 0.11, -0.05, 0.03, -0.01, 0, 1.4); }).applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(2.2, 1.93, 0.05));
   item("GuongDung", () => { cbox(M.oak, 0.03, 1.6, 0.5, 3.8, 0.8, 0.42, 0, 0, -0.07); cbox(M.mirror, 0.03, 1.52, 0.43, 3.795, 0.8, 0.42, 0, 0, -0.07); });
-  item("VachTV", () => {
-    box(M.wall, 3.8, 3.9, 0, H, 0.8, 2.8);
-    box(M.white, 3.5, 3.81, 1.85, 1.9, 0.75, 2.8); soft(M.white, 0.62, 0.05, 1.42, 3.56, 1.875, 3.45, 0.024); // kệ dài, đầu nhô
-    box(M.black, 3.755, 3.8, 1.0, 1.73, 1.13, 2.42); box(M.screen, 3.752, 3.757, 1.008, 1.722, 1.138, 2.412);
-    box(M.white, 3.42, 3.8, 0.3, 0.57, 0.9, 2.75); box(M.oak, 3.4, 3.8, 0.57, 0.6, 0.88, 2.77); box(M.oak, 3.4, 3.8, 0.28, 0.6, 2.75, 2.78);
+  item("VachTV", () => { // theo ảnh IMG_9208: vách dày 30 cm, mặt vách phẳng với khung gỗ bên phải (at dời cả cụm 20 cm)
+    const W = 3.8, Y = 1.9, face = -Math.PI / 2;
+    box(M.wall, W, 4.1, 0, H, 0.8, 2.8);
+    box(M.white, 3.55, W + 0.01, 1.85, Y, 0.8, 2.8); soft(M.white, 0.55, 0.05, 1.42, 3.825, 1.875, 3.45, 0.024); // kệ dài chạy xuyên khung gỗ, đầu bo tròn
+    box(M.rail, 3.755, W, 1.03, 1.77, 1.37, 2.67); box(M.screen, 3.752, 3.757, 1.05, 1.762, 1.378, 2.662); sign("LG", "#3a3b3d", "#d8dadc", 0.05, 0.014, 3.7535, 1.04, 2.1, face);
+    box(M.white, 3.42, W, 0.3, 0.57, 0.9, 2.75); box(M.oak, 3.4, W, 0.57, 0.6, 0.88, 2.77); box(M.oak, 3.4, W, 0.28, 0.6, 2.75, 2.78);
     for (const z of [1.52, 2.14]) box(M.black, 3.417, 3.421, 0.31, 0.56, z - 0.003, z + 0.003);
-    solid(3.4, 3.9, 0.8, 2.8);
-    // cây thông, hoa, tượng trên kệ
-    cyl(M.kraft, 0.045, 0.035, 0.07, 3.69, 1.935, 1.0); rod(M.twig, 0.006, [3.69, 1.95, 1.0], [3.69, 2.36, 1.0]);
-    for (let k = 0; k < 9; k++) for (let i = 0; i < 11; i++) { const y = 1.99 + k * 0.042, l = 0.15 * (1 - k / 10); blade(M.leaf, [3.69, y, 1.0], (i / 11) * 6.283 + k, 0.1, 0.5, l, 0.022, 3); if (i % 5 === k % 5) ball(k % 2 ? M.red : M.yellow, 0.009, 3.69 + Math.cos(i + k) * l * 0.85, y - 0.01, 1.0 + Math.sin(i + k) * l * 0.85); }
-    for (const [z, h, m] of [[1.28, 0.3, M.linen], [1.4, 0.26, M.paper]]) { lathe(m, [[0, 0], [0.05, 0], [0.052, 0.02], [0.036, 0.1], [0.04, 0.16], [0.034, h * 0.74], [0.014, h * 0.8], [0.024, h * 0.86], [0.022, h * 0.95], [0, h]], 3.69, 1.9, z, 24); }
-    cbox(M.redwood, 0.02, 0.36, 0.03, 3.75, 2.2, 1.52); cbox(M.redwood, 0.02, 0.03, 0.2, 3.75, 2.28, 1.52);
-    pot(M.linen, 3.69, 1.9, 1.72, 0.055, 0.14); twigs(3.69, 2.02, 1.72, 9, 0.28, 0.17, M.red); twigs(3.69, 2.02, 1.72, 8, 0.3, 0.19, M.leafLight); fern(3.69, 2.03, 1.72, 9, 0.2);
-    // đồ trên tủ
-    lathe(M.black, [[0, 0], [0.075, 0], [0.08, 0.02], [0.075, 0.12], [0.05, 0.14], [0.062, 0.17], [0.07, 0.27], [0.06, 0.29], [0, 0.29]], 3.6, 0.6, 1.5); lathe(M.plastic, [[0, 0], [0.09, 0], [0.095, 0.03], [0.09, 0.15], [0.06, 0.17], [0, 0.175]], 3.6, 0.6, 1.24); bottles(0.98, 1.12, 0.6, 3.66, 0.12, 0.2);
-    box(M.white, 3.6, 3.7, 0.6, 0.86, 1.86, 2.06); for (const k of [3.61, 3.69]) tube(M.paper, [[k, 0.86, 1.91], [k, 0.95, 1.94], [k, 0.95, 1.98], [k, 0.86, 2.01]], 0.003, 12); cbox(M.paper, 0.004, 0.16, 0.2, 3.56, 0.68, 1.75, 0, 0, -0.3);
-    put(new THREE.TorusGeometry(0.085, 0.036, 12, 26, 5), M.blackCloth, 3.6, 0.638, 2.36, Math.PI / 2, 0, 0.6); cyl(M.steel, 0.03, 0.034, 0.17, 3.62, or(0.635, 0.65), 2.6, Math.PI / 2, 0, or(0, 0.5)); rod(M.black, 0.017, [3.62, or(0.635, 0.65), 2.62], or([3.51, 0.62, 2.62], [3.52, 0.62, 2.7]));
-    box(M.white, 3.7, 3.74, 0.62, 0.7, 1.55, 1.6); tube(M.rubber, [[3.79, 1.02, 1.6], [3.785, 0.85, 1.55], [3.79, 0.7, 1.58], [3.78, 0.61, 1.62]], 0.004);
+    solid(3.4, 4.1, 0.8, 2.8);
+    box(M.white, 3.775, W, 2.44, 2.48, 1.3, 2.45); cyl(M.ceramic, 0.014, 0.014, 1.1, 3.765, 2.46, 1.87, Math.PI / 2); // đèn tuýp
+    const bow = (x, y, z, k = 1) => { for (const q of [-1, 1]) ball(M.bow, 0.02 * k, x, y + 0.004, z + q * 0.021 * k, 0.75, 0.45, 1.1); ball(M.bow, 0.009 * k, x - 0.004, y, z); for (const q of [-1, 1]) cbox(M.bow, 0.003, 0.04 * k, 0.011 * k, x, y - 0.024 * k, z + q * 0.012 * k, q * 0.35); };
+    { // cây thông phủ tuyết, nơ đỏ đô, bi vàng bạc
+      const x = 3.665, z = 1.55; box(M.yellowwood, x - 0.05, x + 0.05, Y, Y + 0.05, z - 0.06, z + 0.06); rod(M.twig, 0.007, [x, Y + 0.04, z], [x, Y + 0.6, z]);
+      for (let k = 0; k < 18; k++) for (let i = 0; i < 17; i++) { const t = k / 18, a = (i / 17) * 6.283 + k * 0.9, l = 0.165 * (1 - t * 0.86) * (0.75 + R() * 0.4); blade(i % 5 ? M.fir : M.leafCloth, [x, Y + 0.09 + k * 0.029, z], a, 0.15 + R() * 0.4, 0.7, Math.cos(a) > 0 ? Math.min(l, 0.13) : l, 0.017, 3); }
+      for (const [y, dz, q] of [[0.57, 0, 1.2], [0.4, 0.05, 1], [0.38, -0.045, 0.9], [0.27, -0.1, 1.1], [0.29, 0.085, 1], [0.18, 0.02, 1.2], [0.1, 0.13, 1]]) bow(x - Math.max(0.03, 0.125 * (1 - y / 0.62)), Y + y, z + dz * 0.6, q * 0.8);
+      for (const [y, dz, m] of [[0.48, -0.02, "gold"], [0.44, 0.055, "chrome"], [0.33, -0.07, "chrome"], [0.21, 0.09, "gold"], [0.15, -0.1, "gold"], [0.08, 0.1, "chrome"], [0.42, -0.06, "gold"]]) ball(M[m], 0.017, x - Math.max(0.035, 0.13 * (1 - y / 0.62)), Y + y, z + dz * 0.6);
+    }
+    const statue = (z, man) => { // tượng thạch cao: áo choàng, đầu, tay
+      const x = 3.69; lathe(M.ivory, [[0, 0], [0.045, 0], [0.047, 0.012], [0.036, 0.03], [0.04, 0.09], [0.037, 0.15], [0.043, 0.19], [0.036, 0.225], [0.016, 0.24], [0, 0.242]], x, Y, z, 26, 0.8, 1);
+      ball(M.skin, 0.019, x - 0.004, Y + 0.262, z, 1.2, 0.95, 0.9); ball(man ? M.walnut : M.ivory, 0.023, x + 0.007, Y + (man ? 0.27 : 0.264), z, 1.15, 0.9, 1); if (man) ball(M.walnut, 0.012, x - 0.016, Y + 0.247, z, 1, 0.7, 1); else lathe(M.ivory, [[0.045, 0], [0.036, 0.06], [0.022, 0.1]], x + 0.008, Y + 0.17, z, 20, 0.7, 1);
+      for (const q of [-1, 1]) { const e = man ? [x - 0.035, Y + 0.175, z + q * 0.012] : [x - 0.035, Y + 0.12, z + q * 0.062]; tube(M.ivory, [[x, Y + 0.215, z + q * 0.035], [x - 0.014, Y + 0.165, z + q * 0.05], e], 0.0115, 12); ball(M.skin, 0.0085, ...e); }
+      for (let i = 0; i < 5; i++) tube(M.ivory, [[x - 0.03, Y + 0.17, z - 0.024 + i * 0.012], [x - 0.034, Y + 0.09, z - 0.026 + i * 0.013], [x - 0.035, Y + 0.012, z - 0.028 + i * 0.014]], 0.003, 10);
+      if (man) { tube(M.leafLight, [[x - 0.037, Y + 0.13, z + 0.03], [x - 0.037, Y + 0.24, z + 0.05]], 0.002, 6); for (let i = 0; i < 4; i++) ball(M.white, 0.008, x - 0.037, Y + 0.21 + i * 0.012, z + 0.042 + (i % 2) * 0.014); }
+    };
+    statue(1.76, false); statue(2.12, true);
+    { // thánh giá gỗ
+      const z = 1.93, y = Y + 0.04, x = 3.772; box(M.white, 3.7, W, Y, Y + 0.04, z - 0.06, z + 0.03); box(M.redwood, x - 0.01, x + 0.01, y, y + 0.44, z - 0.015, z + 0.015); box(M.redwood, x - 0.01, x + 0.01, y + 0.335, y + 0.365, z - 0.125, z + 0.125); box(M.yellowwood, x - 0.016, x - 0.01, y + 0.39, y + 0.41, z - 0.024, z + 0.024);
+      const c = x - 0.024; for (const q of [-1, 1]) { tube(M.oak, [[c, y + 0.31, z + q * 0.018], [c, y + 0.325, z + q * 0.06], [c, y + 0.352, z + q * 0.108]], 0.0062, 12); tube(M.oak, [[c, y + 0.225, z + q * 0.01], [c - 0.012, y + 0.165, z + q * 0.012], [c, y + 0.1, z + q * 0.004]], 0.0085, 12); } ball(M.oak, 0.02, c, y + 0.285, z, 1.7, 0.75, 1.05); ball(M.linen, 0.019, c, y + 0.232, z, 0.9, 0.85, 1.1); ball(M.oak, 0.0145, c - 0.006, y + 0.34, z + 0.004, 1.25, 0.95, 0.95); ball(M.walnut, 0.015, c + 0.002, y + 0.347, z + 0.004, 1.1, 0.9, 1);
+    }
+    lathe(M.ivory, [[0, 0], [0.036, 0], [0.04, 0.01], [0.04, 0.07], [0.034, 0.08], [0.014, 0.09], [0, 0.092]], 3.655, Y, 2.0, 28); cyl(M.gold, 0.042, 0.042, 0.007, 3.655, Y + 0.012, 2.0); // chân nến
+    box(M.leafLight, 3.62, 3.75, Y, Y + 0.018, 2.2, 2.42); box(M.paper, 3.619, 3.62, Y + 0.004, Y + 0.014, 2.2, 2.42);
+    { // bình gốm vẽ hoạ tiết sẫm, hoa cẩm chướng hồng tím
+      const x = 3.655, z = 2.42, y = Y + 0.018; lathe(M.linen, [[0, 0], [0.042, 0], [0.047, 0.01], [0.063, 0.08], [0.064, 0.11], [0.05, 0.155], [0.043, 0.165], [0.046, 0.175], [0.04, 0.175], [0.037, 0.16], [0, 0.15]], x, y, z, 40);
+      for (const [h, q] of [[0.012, 0.0482], [0.15, 0.0525]]) cyl(M.black, q, q, 0.006, x, y + h, z, 0, 0, 0, 40); for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; ball(M.black, 0.016, x + Math.cos(a) * 0.059, y + 0.075 + (i % 3) * 0.018, z + Math.sin(a) * 0.059, 1.3, 0.5, 0.5); }
+      for (let i = 0; i < 30; i++) { const a = R() * 6.283, q = 0.05 + R() * 0.17, h = 0.36 - q * 0.75 + R() * 0.09, e = [Math.min(3.785, x + Math.cos(a) * q * 0.75), y + 0.13 + h, z + Math.sin(a) * q]; tube(M.leafLight, [[x, y + 0.13, z], [x + (e[0] - x) * 0.4, y + 0.13 + h * 0.65, z + (e[2] - z) * 0.4], e], 0.0022, 6); const m = [M.pinkBox, M.violet, M.bow, M.violet, M.pinkBox, M.cream][i % 6]; for (let k = 0; k < 4; k++) ball(m, 0.012, e[0] + (R() - 0.5) * 0.012, e[1] + (R() - 0.5) * 0.01, e[2] + (R() - 0.5) * 0.016, 0.75, 1, 1); }
+      for (let i = 0; i < 16; i++) blade(M.leaf, [x, y + 0.16, z], i * 0.9, 1.25 - (i % 3) * 0.3, 1.0, 0.15 + R() * 0.07, 0.009, 4);
+    }
+    // bảng ghim bằng bần dựng trên tủ, dưới tivi
+    box(M.yellowwood, 3.768, 3.79, 0.6, 1.02, 0.86, 1.53); box(M.kraft, 3.765, 3.768, 0.615, 1.005, 0.875, 1.515); tube(M.twig, [[3.762, 0.98, 1.0], [3.76, 0.94, 1.25], [3.762, 0.965, 1.5]], 0.0018, 16);
+    sign("thank you", "#f4f1ea", "#26282c", 0.13, 0.1, 3.7625, 0.9, 1.28, face); box(M.paper, 3.761, 3.764, 0.74, 0.84, 1.21, 1.35); for (let i = 0; i < 5; i++) ball(M.leafLight, 0.018, 3.7625, 0.748, 1.225 + i * 0.027, 0.6, 0.06, 1); cbox(M.paper, 0.003, 0.085, 0.1, 3.7625, 0.88, 1.13, 0.2); cbox(M.navyDark, 0.003, 0.06, 0.08, 3.7605, 0.885, 1.13, 0.2); box(M.paper, 3.761, 3.764, 0.78, 0.98, 1.38, 1.49); sign("CHÚC", "#f3f1ec", "#4d9ca8", 0.09, 0.04, 3.7605, 0.95, 1.435, face);
+    box(M.red, 3.755, 3.763, 0.81, 0.87, 1.03, 1.06); put(new THREE.TorusGeometry(0.013, 0.0015, 6, 20), M.steel, 3.758, 0.885, 1.045, 0, Math.PI / 2); for (const [y, z, m] of [[0.91, 1.045, M.yellow], [0.945, 1.28, M.red], [0.93, 1.16, M.blue], [0.835, 1.215, M.leafLight], [0.97, 1.44, M.leafLight]]) ball(m, 0.006, 3.756, y, z);
+    { const x = 3.73, z = 1.44; rod(M.white, 0.0025, [x, 1.0, z], [x, 0.88, z]); ball(M.pinkFur, 0.032, x, 0.85, z, 1, 0.9, 1); for (const q of [-1, 1]) { ball(M.pinkFur, 0.012, x, 0.9, z + q * 0.015, 2.4, 0.7, 1); ball(M.black, 0.005, x - 0.029, 0.853, z + q * 0.012); } lathe(M.yellowwood, [[0.02, 0], [0.035, 0.02], [0.03, 0.05], [0.02, 0.058]], x, 0.765, z, 14); ball(M.white, 0.036, x, 0.752, z, 0.6, 1, 1.1); } // thỏ bông móc khoá
+    // đồ trên mặt tủ
+    put(new THREE.TorusGeometry(0.035, 0.016, 10, 30), M.blackCloth, 3.62, 0.617, 1.16, Math.PI / 2); put(new THREE.TorusGeometry(0.035, 0.016, 10, 30), M.blackCloth, 3.62, 0.64, 1.16, Math.PI / 2); box(M.steel, 3.575, 3.58, 0.61, 0.645, 1.14, 1.18);
+    soft(M.black, 0.12, 0.05, 0.13, 3.66, 0.625, 1.76, 0.008); soft(M.black, 0.1, 0.07, 0.11, 3.66, 0.69, 1.76, 0.012);
+    for (const q of [-1, 1]) cbox(M.paper, 0.003, 0.13, 0.2, 3.63 + q * 0.027, 0.66, 1.97, 0, 0, q * 0.4); box(M.red, 3.585, 3.588, 0.655, 0.66, 1.9, 2.04); for (let i = 0; i < 10; i++) put(new THREE.TorusGeometry(0.006, 0.001, 5, 12), M.black, 3.63, 0.722, 1.89 + i * 0.018);
+    box(M.white, 3.66, 3.76, 0.6, 0.93, 2.2, 2.48); for (const k of [3.665, 3.755]) tube(M.white, [[k, 0.93, 2.28], [k - 0.004, 0.875, 2.3], [k - 0.006, 0.86, 2.34], [k - 0.004, 0.875, 2.38], [k, 0.93, 2.4]], 0.004, 18); put(new THREE.TorusGeometry(0.019, 0.004, 8, 28), M.blue, 3.658, 0.76, 2.34, 0, Math.PI / 2); ball(M.blue, 0.008, 3.658, 0.76, 2.34, 1, 0.3, 1);
+    put(new THREE.TorusGeometry(0.085, 0.036, 12, 26, 5), M.blackCloth, 3.53, 0.638, 2.36, Math.PI / 2, 0, 0.6); cyl(M.black, 0.03, 0.036, 0.17, 3.62, 0.637, 2.62, Math.PI / 2, 0, or(0, 0.4)); cyl(M.violet, 0.037, 0.037, 0.012, 3.62, 0.637, 2.7, Math.PI / 2); rod(M.black, 0.016, [3.62, 0.632, 2.6], [3.51, 0.62, 2.6]);
+    tube(M.rubber, [[3.79, 1.04, 1.6], [3.785, 0.92, 1.57], [3.78, 0.8, 1.66], [3.75, 0.7, 1.72], [3.7, 0.63, 1.76]], 0.004, 24); tube(M.rubber, [[3.79, 1.04, 2.33], [3.788, 0.98, 2.34], [3.785, 0.9, 2.35], [3.785, 0.62, 2.36]], 0.004, 20);
     lathe(M.white, [[0, 0], [0.17, 0], [0.175, 0.02], [0.17, 0.08], [0, 0.085]], or(3.62, 3.58), 0.004, or(1.83, 1.35), 40); // robot hút bụi
-    cyl(M.white, 0.02, 0.02, 1.0, 3.76, 2.42, 1.8, Math.PI / 2);
-  });
-  item("KeKhungGo", () => {
-    for (const z of [2.8, 4.0]) box(M.oak, 3.36, 3.9, 0, 2.5, z, z + 0.05); box(M.oak, 3.36, 3.9, 2.45, 2.5, 2.8, 4.05);
-    box(M.white, 3.33, 3.9, 1.03, 1.2, 2.85, 4.0); box(M.oak, 3.33, 3.9, 1.2, 1.23, 2.85, 4.0);
-    bottles(2.95, 3.93, 1.9, 3.6, 0.14, 0.3); bottles(2.95, 3.4, 1.23, 3.5, 0.06, 0.16); cushion(M.white, 0.2, 0.09, 0.16, 3.52, 1.28, 3.52, { r: 0.03, puff: 0.004, amp: 0 }); row(3.65, 3.93, 1.23, 3.56, 0.08, 0.17, "z", 0.18); box(M.kraft, 3.46, 3.7, 1.9, 2.0, 3.6, 3.85); box(M.steel, 3.325, 3.33, 1.1, 1.115, 2.9, 3.95);
-    cushion(M.blackCloth, 0.22, 0.46, 0.31, 3.7, 0.24, 3.15, { r: 0.09, puff: 0.03, amp: 0.02, rz: or(0, -0.08) }); cushion(M.blackCloth, 0.09, 0.24, 0.24, 3.565, 0.17, 3.15, { r: 0.04, puff: 0.02, amp: 0.01 }); tube(M.blackCloth, [[3.72, 0.46, 3.1], [3.72, 0.54, 3.13], [3.72, 0.54, 3.17], [3.72, 0.46, 3.2]], 0.009, 12);
-    cushion(M.yellow, 0.26, 0.32, 0.34, 3.7, 0.17, 3.62, { r: 0.1, puff: 0.03, amp: or(0.02, 0.05), f: 11, seg: 0.022 }); for (const k of [-0.07, 0.07]) tube(M.yellow, [[3.7 + k, 0.3, 3.54], [3.7 + k * 0.6, 0.46, 3.58], [3.7 + k * 0.6, 0.47, 3.65], [3.7 + k, 0.3, 3.7]], 0.012, 14);
-    solid(3.33, 3.9, 2.8, 4.05);
+  }, [-0.2, 0]);
+  item("KeKhungGo", () => { // khung gỗ âm, mặt trước phẳng với vách tivi; chỉ kệ và ngăn kéo nhô ra
+    const P = 3.6, Y = 1.9, T1 = 1.23;
+    for (const z of [2.8, 4.0]) box(M.oak, P, 3.9, 0, 2.5, z, z + 0.05); box(M.oak, P, 3.9, 2.45, 2.5, 2.8, 4.05);
+    box(M.oak, 3.49, 3.9, 1.03, 1.2, 2.85, 4.0); box(M.white, 3.475, 3.49, 1.025, 1.2, 2.86, 4.04); box(M.oak, 3.47, 3.9, 1.2, T1, 2.85, 4.0);
+    // tầng trên: bình xanh đen, hộp, cuộn dây, nến, lọ nơ đỏ
+    box(M.white, 3.66, 3.78, Y, Y + 0.035, 2.98, 3.12); cbox(M.black, 0.1, 0.008, 0.13, 3.72, Y + 0.05, 3.05, 0.16);
+    lathe(M.navyGlaze, [[0, 0], [0.062, 0], [0.068, 0.01], [0.068, 0.12], [0.06, 0.138], [0.034, 0.148], [0.032, 0.185], [0.036, 0.19], [0.028, 0.19], [0, 0.17]], 3.71, Y, 3.28, 40); for (let i = 0; i < 6; i++) put(new THREE.TorusGeometry(0.0685, 0.0018, 6, 44), M.navyGlaze, 3.71, Y + 0.02 + i * 0.019, 3.28, Math.PI / 2);
+    box(M.violet, 3.75, 3.85, Y, Y + 0.15, 3.38, 3.47); ball(M.paper, 0.042, 3.68, Y + 0.042, 3.43); for (let i = 0; i < 6; i++) put(new THREE.TorusGeometry(0.042, 0.002, 5, 26), M.linen, 3.68, Y + 0.042, 3.43, i * 0.6, i * 0.9);
+    for (const [z, h] of [[3.53, 0.13], [3.6, 0.15]]) { cyl(M.ivory, 0.03, 0.03, h, 3.72, Y + h / 2, z); rod(M.black, 0.0015, [3.72, Y + h, z], [3.72, Y + h + 0.01, z]); }
+    lathe(M.glass, [[0, 0], [0.032, 0], [0.034, 0.05], [0.024, 0.065], [0.026, 0.075]], 3.68, Y, 3.74, 24); cyl(M.linen, 0.028, 0.028, 0.035, 3.68, Y + 0.02, 3.74); for (const q of [-1, 1]) ball(M.red, 0.014, 3.655, Y + 0.068, 3.74 + q * 0.015, 0.8, 0.5, 1.2); lathe(M.white, [[0, 0], [0.025, 0], [0.028, 0.04], [0.018, 0.075], [0.022, 0.09], [0, 0.085]], 3.72, Y, 3.86, 24);
+    // tầng ngăn kéo: máy đo, khung ảnh, chai lọ, túi đựng
+    soft(M.white, 0.14, 0.1, 0.12, 3.75, T1 + 0.05, 2.94, 0.02); box(M.screen, 3.678, 3.681, T1 + 0.05, T1 + 0.08, 2.92, 2.96); cushion(M.greyBlue, 0.12, 0.045, 0.16, 3.58, T1 + 0.023, 2.98, { r: 0.02, puff: 0.008, amp: or(0.006, 0.02), f: 12, seg: 0.016 }); tube(M.rail, [[3.62, T1 + 0.05, 2.98], [3.57, T1 + 0.02, 3.08], [3.62, T1 + 0.01, 3.12], [3.68, T1 + 0.03, 2.98]], 0.0045, 24);
+    box(M.black, 3.74, 3.76, T1, T1 + 0.09, 3.08, 3.36); box(M.paper, 3.737, 3.74, T1 + 0.012, T1 + 0.078, 3.095, 3.345); box(M.black, 3.55, 3.66, T1, T1 + 0.025, 3.18, 3.34);
+    cbox(M.steel, 0.014, 0.17, 0.19, 3.84, T1 + 0.085, 3.46, 0, 0, -0.12); cbox(M.screen, 0.004, 0.09, 0.11, 3.831, T1 + 0.09, 3.46, 0, 0, -0.12);
+    bottles(3.42, 3.86, T1, 3.72, 0.08, 0.17); bottles(3.5, 3.84, T1, 3.63, 0.05, 0.12); box(M.glass, 3.72, 3.86, T1, T1 + 0.13, 3.87, 3.98); box(M.navy, 3.73, 3.85, T1 + 0.002, T1 + 0.1, 3.88, 3.97); soft(M.sheet, 0.09, 0.03, 0.16, 3.55, T1 + 0.015, 3.88, 0.012);
+    // dưới sàn: ba lô đen, túi vàng
+    cushion(M.blackCloth, 0.22, 0.46, 0.31, 3.75, 0.24, 3.15, { r: 0.09, puff: 0.03, amp: 0.02, rz: or(0, -0.08) }); cushion(M.blackCloth, 0.09, 0.24, 0.24, 3.615, 0.17, 3.15, { r: 0.04, puff: 0.02, amp: 0.01 }); tube(M.blackCloth, [[3.77, 0.46, 3.1], [3.77, 0.54, 3.13], [3.77, 0.54, 3.17], [3.77, 0.46, 3.2]], 0.009, 12);
+    cushion(M.yellow, 0.24, 0.32, 0.34, 3.74, 0.17, 3.62, { r: 0.1, puff: 0.03, amp: or(0.02, 0.05), f: 11, seg: 0.022 }); for (const k of [-0.07, 0.07]) tube(M.yellow, [[3.74 + k, 0.3, 3.54], [3.74 + k * 0.6, 0.46, 3.58], [3.74 + k * 0.6, 0.47, 3.65], [3.74 + k, 0.3, 3.7]], 0.012, 14);
+    solid(3.47, 3.9, 2.8, 4.05);
   });
   item("KeBinhHoa", () => {
     for (const x of [0.09, 0.43]) for (const z of [3.97, 4.6]) box(M.white, x - 0.012, x + 0.012, 0, 1.04, z - 0.012, z + 0.012);
@@ -423,11 +465,11 @@ export function createApartment({ materials, tidy = true } = {}) {
 
   /* ===== BẾP ===== */
   item("TuBepDuoi", () => {
-    // kích thước suy từ ảnh IMG_9190: dãy thẳng x 1.69–3.89, nhánh bồn rửa z 5.75–7.44
-    const X0 = 1.69, Z0 = 5.75;
+    // dãy thẳng x 1.69–3.89 theo IMG_9190; nhánh bồn rửa ba cánh, chạy tới góc tường z 5.22 theo IMG_9204
+    const X0 = 1.69, Z0 = 5.22;
     box(M.ashV, X0 + 0.01, 3.88, 0.09, 0.82, 6.9, 7.44); box(M.ashV, 3.34, 3.88, 0, 0.82, Z0 + 0.01, 7.44); box(M.ash, X0 + 0.01, 3.4, 0, 0.09, 6.93, 7.44);
     box(M.stone, X0 - 0.01, 3.89, 0.82, 0.86, 6.86, 7.44); box(M.stone, 3.3, 3.89, 0.82, 0.86, Z0, 6.86);
-    for (const x of [2.1, 2.48, 2.85]) box(M.black, x - 0.002, x + 0.002, 0.1, 0.8, 6.897, 6.901); box(M.black, 3.336, 3.341, 0.02, 0.8, 6.3, 6.304);
+    for (const x of [2.1, 2.48, 2.85]) box(M.black, x - 0.002, x + 0.002, 0.1, 0.8, 6.897, 6.901); for (const z of [5.79, 6.34]) box(M.black, 3.336, 3.341, 0.1, 0.8, z - 0.002, z + 0.002); box(M.black, 3.336, 3.341, 0.092, 0.096, Z0 + 0.02, 6.9);
     box(M.alu, X0 + 0.02, 3.33, 0.79, 0.812, 6.884, 6.9); for (const y of [0.655, 0.41]) { box(M.alu, X0 + 0.02, 2.095, y, y + 0.02, 6.884, 6.9); box(M.black, X0 + 0.02, 2.095, y + 0.02, y + 0.026, 6.896, 6.901); } box(M.alu, 3.324, 3.34, 0.79, 0.812, Z0 + 0.02, 6.88);
     box(M.blue, X0, 3.89, 0.86, 1.53, 7.435, 7.45); box(M.blue, 3.885, 3.9, 0.86, 1.53, Z0, 7.45);
     // bếp từ dưới máy hút mùi, nồi, giá nắp vung, ấm
@@ -440,42 +482,65 @@ export function createApartment({ materials, tidy = true } = {}) {
     soft(M.white, 0.25, 0.2, 0.25, 3.13, 0.965, 7.2, 0.05); soft(M.steel, 0.252, 0.07, 0.2, 3.13, 1.045, 7.18, 0.03); soft(M.grey, 0.16, 0.08, 0.012, 3.13, 1.0, 7.072, 0.005, -0.12); box(M.screen, 3.09, 3.17, 1.005, 1.03, 7.06, 7.068); soft(M.white, 0.12, 0.015, 0.05, 3.13, 1.084, 7.15, 0.006);
     lathe(M.bottle, [[0, 0], [0.034, 0], [0.036, 0.01], [0.036, 0.13], [0.012, 0.2], [0.012, 0.235], [0, 0.235]], 2.94, 0.86, 7.28); cyl(M.yellow, 0.015, 0.015, 0.04, 2.94, 1.11, 7.28); cyl(M.red, 0.0368, 0.0368, 0.05, 2.94, 0.935, 7.28); cyl(M.yellow, 0.037, 0.037, 0.03, 2.94, 0.975, 7.28);
     lathe(M.ceramic, [[0, 0.003], [0.025, 0], [0.045, 0.025], [0.042, 0.025], [0, 0.008]], 2.86, 0.86, 7.14);
-    // góc trong: lò vi sóng đen, nồi chiên không dầu, máy xay
-    soft(M.black, 0.46, 0.27, 0.34, 3.6, 1.0, 7.24, 0.012); box(M.screen, 3.47, 3.8, 0.9, 1.1, 7.064, 7.07); box(M.steel, 3.44, 3.452, 0.91, 1.09, 7.055, 7.068); cyl(M.steel, 0.02, 0.02, 0.012, 3.4, 0.95, 7.064, Math.PI / 2);
-    lathe(M.plastic, [[0, 0], [0.12, 0], [0.14, 0.04], [0.145, 0.16], [0.12, 0.25], [0.06, 0.285], [0, 0.29]], 3.7, 1.135, 7.24, 36); soft(M.black, 0.05, 0.05, 0.14, 3.68, 1.21, 7.05, 0.02); lathe(M.steel, [[0, 0], [0.055, 0], [0.055, 0.045], [0.04, 0.05], [0, 0.05]], 3.45, 1.135, 7.2); lathe(M.black, [[0.036, 0.05], [0.045, 0.2], [0.048, 0.24], [0, 0.25]], 3.45, 1.135, 7.2); tube(M.black, [[3.41, 1.35, 7.2], [3.38, 1.34, 7.2], [3.385, 1.24, 7.2], [3.41, 1.22, 7.2]], 0.008, 14);
-    // chậu rửa + vòi cổ cong
-    box(M.black, 3.4, 3.8, 0.86, 0.866, 6.28, 6.84); box(M.screen, 3.44, 3.76, 0.866, 0.868, 6.32, 6.8);
-    cyl(M.chrome, 0.026, 0.026, 0.03, 3.83, 0.875, 6.52); tube(M.chrome, [[3.83, 0.88, 6.52], [3.83, 1.1, 6.52], [3.79, 1.2, 6.52], [3.7, 1.22, 6.52], [3.63, 1.16, 6.52], [3.62, 1.08, 6.52]], 0.011, 30);
+    // góc trong: lò vi sóng quay mặt ra phòng, nồi chiên không dầu và ấm inox đặt trên
+    soft(M.black, 0.36, 0.27, 0.46, 3.68, 1.0, 7.04, 0.012); box(M.screen, 3.494, 3.501, 0.9, 1.1, 6.85, 7.13); box(M.steel, 3.492, 3.5, 1.07, 1.085, 7.17, 7.24); cyl(M.steel, 0.02, 0.02, 0.012, 3.496, 0.95, 7.205, 0, 0, Math.PI / 2);
+    lathe(M.plastic, [[0, 0], [0.12, 0], [0.135, 0.04], [0.14, 0.16], [0.125, 0.25], [0.07, 0.285], [0, 0.29]], 3.69, 1.135, 6.95, 36); soft(M.black, 0.13, 0.055, 0.05, 3.51, 1.2, 6.95, 0.02); cyl(M.steel, 0.028, 0.028, 0.01, 3.556, 1.34, 6.95, 0, 0, Math.PI / 2);
+    lathe(M.steel, [[0, 0], [0.062, 0], [0.062, 0.03], [0.055, 0.035], [0.055, 0.2], [0.05, 0.225], [0, 0.23]], 3.66, 1.135, 7.18, 30); tube(M.black, [[3.66, 1.33, 7.12], [3.66, 1.33, 7.075], [3.66, 1.2, 7.075], [3.66, 1.18, 7.12]], 0.009, 14);
+    // chậu rửa đen + vòi cổ cong có đầu rút
+    box(M.black, 3.37, 3.76, 0.86, 0.868, 5.62, 6.28); box(M.screen, 3.4, 3.73, 0.868, 0.87, 5.65, 6.25);
+    cyl(M.chrome, 0.026, 0.026, 0.03, 3.82, 0.875, 5.93); tube(M.chrome, [[3.82, 0.88, 5.93], [3.82, 1.08, 5.93], [3.79, 1.17, 5.94], [3.72, 1.2, 5.96], [3.64, 1.15, 5.98], [3.6, 1.08, 5.99]], 0.011, 30); rod(M.black, 0.016, [3.605, 1.09, 5.99], [3.58, 1.01, 5.995]);
+    lathe(M.chrome, [[0, 0], [0.11, 0], [0.115, 0.05], [0.11, 0.05], [0.105, 0.006], [0, 0.006]], 3.55, 0.871, 5.98, 36); lathe(M.white, [[0, 0.003], [0.05, 0], [0.08, 0.05], [0.076, 0.05], [0, 0.01]], 3.56, 0.871, 6.17, 30);
+    for (let i = 0; i < 4; i++) lathe(M.sheet, [[0, 0.003], [0.05, 0], [0.11, 0.02], [0.108, 0.024], [0, 0.01]], 3.62, 0.871 + i * 0.012, 5.77, 32);
+    lathe(M.glass, [[0, 0], [0.05, 0], [0.065, 0.15], [0.06, 0.15], [0.048, 0.006], [0, 0.006]], 3.45, 0.871, 5.72, 28);
     // chồng thau: inox, hồng, trắng, rổ đỏ úp trên cùng
-    const bowl = (m, q, h, x, y, z, rx = 0, rz = 0) => { const g = new THREE.LatheGeometry([[0, 0.004], [q * 0.55, 0], [q * 0.85, h * 0.5], [q, h], [q * 1.05, h], [q * 0.97, h * 0.96], [q * 0.8, h * 0.5], [0, 0.012]].map((p) => new THREE.Vector2(...p)), 40); put(g, m, x, y, z, rx, 0, rz); };
-    bowl(M.alu, 0.19, 0.075, 3.6, 0.861, 5.98); bowl(M.shell, 0.18, 0.09, 3.6, 0.9, 5.98, or(0, 0.05), or(0, -0.12)); bowl(M.shell, 0.175, 0.09, or(3.6, 3.61), 0.945, 5.98, or(0, 0.02), or(0, -0.16)); bowl(M.white, 0.19, 0.11, or(3.6, 3.63), 0.985, 5.98, 0, or(0, 0.14));
-    { const g = new THREE.LatheGeometry([[0, 0.12], [0.1, 0.12], [0.125, 0.09], [0.15, 0.01], [0.162, 0.008], [0.162, 0]].map((p) => new THREE.Vector2(...p)).reverse(), 44); put(g, M.basket, or(3.6, 3.63), or(1.08, 1.06), 5.98); put(new THREE.TorusGeometry(0.16, 0.007, 8, 44), M.red, or(3.6, 3.63), or(1.086, 1.066), 5.98, Math.PI / 2); }
-    lathe(M.glass, [[0, 0], [0.065, 0], [0.085, 0.16], [0.08, 0.16], [0.062, 0.006], [0, 0.006]], 3.43, 0.862, 6.1, 28); lathe(M.sheet, [[0, 0.003], [0.05, 0], [0.12, 0.03], [0.118, 0.034], [0, 0.01]], 3.66, 0.89, 6.3, 32); if (tidy) cushion(M.navy, 0.13, 0.025, 0.1, 3.66, 0.925, 6.24, { r: 0.012, puff: 0.004, amp: 0.004, seg: 0.014 }); else cushion(M.navy, 0.12, 0.07, 0.1, 3.58, 1.03, 6.2, { r: 0.03, puff: 0.01, amp: 0.05, f: 18, seg: 0.014 });
-    cushion(M.linen, 0.24, 0.045, 0.2, or(3.43, 3.44), 0.885, or(6.32, 6.28), { r: 0.02, puff: or(0.004, 0.01), amp: or(0.005, 0.05), f: 16, seg: 0.014, ry: or(0, 0.4) }); bottles(6.86, 6.95, 0.86, 3.82, 0.2, 0.24);
-    // dụng cụ treo trên vách
-    const hang = (mat, z, y, rad, deep, len) => { const g = new THREE.LatheGeometry([[0, deep], [rad * 0.6, deep * 0.9], [rad * 0.92, deep * 0.3], [rad, 0], [rad * 1.03, 0], [rad * 0.95, deep * 0.35], [rad * 0.62, deep], [0, deep * 1.1]].map((q) => new THREE.Vector2(...q)), 36); put(g, mat, 3.875, y, z, 0, 0, Math.PI / 2); if (len) box(M.black, 3.862, 3.874, y + rad, y + rad + len, z - 0.01, z + 0.01); };
-    rod(M.chrome, 0.006, [3.865, 1.47, 5.8], [3.865, 1.47, 7.05]); hang(M.steel, 5.98, 1.28, 0.14, 0.09); hang(M.steel, 6.42, 1.2, 0.09, 0.05, 0.16); hang(M.steel, 6.62, 1.16, 0.075, 0.04, 0.2); hang(M.black, 6.78, 1.2, 0.09, 0.03, 0.16);
-    soft(M.ash, 0.016, 0.3, 0.21, 3.845, 1.28, 6.17, 0.007, 0.1); soft(M.yellowwood, 0.014, 0.24, 0.22, 3.862, 1.24, 6.24, 0.006); cushion(M.navy, 0.02, 0.12, 0.06, 3.85, 1.43, 6.08, { r: 0.009, puff: 0.01, amp: 0.02, f: 18, seg: 0.012 });
-    for (let i = 0; i < 13; i++) { const z = 6.36 + i * 0.045, l = 0.16 + (i % 4) * 0.035; box(i % 3 ? M.steel : M.black, 3.85, 3.856, 1.46 - l, 1.46, z - 0.005, z + 0.005); ball(i % 3 ? M.steel : M.black, 0.024, 3.852, 1.45 - l, z, 1.4, 0.3, 1); }
+    const bowl = (m, q, h, x, y, z, rx = 0, rz = 0) => { const g = new THREE.LatheGeometry([[0, 0.004], [q * 0.55, 0], [q * 0.85, h * 0.5], [q, h], [q * 1.05, h], [q * 0.97, h * 0.96], [q * 0.8, h * 0.5], [0, 0.012]].map((p) => new THREE.Vector2(...p)), 40); put(g, m, x, y, z, rx, 0, rz); }, ZB = 5.42;
+    bowl(M.alu, 0.17, 0.075, 3.6, 0.861, ZB); bowl(M.shell, 0.17, 0.09, 3.6, 0.9, ZB, or(0, 0.05), or(0, -0.12)); bowl(M.shell, 0.165, 0.09, or(3.6, 3.61), 0.945, ZB, or(0, 0.02), or(0, -0.16)); bowl(M.white, 0.175, 0.11, or(3.6, 3.63), 0.985, ZB, 0, or(0, 0.14));
+    { const g = new THREE.LatheGeometry([[0, 0.12], [0.1, 0.12], [0.125, 0.09], [0.15, 0.01], [0.162, 0.008], [0.162, 0]].map((p) => new THREE.Vector2(...p)).reverse(), 44); put(g, M.basket, or(3.6, 3.63), or(1.08, 1.06), ZB); put(new THREE.TorusGeometry(0.16, 0.007, 8, 44), M.red, or(3.6, 3.63), or(1.086, 1.066), ZB, Math.PI / 2); }
+    for (const [m, y] of [[M.linen, 0.874], [M.aqua, 0.892]]) cushion(m, 0.1, 0.018, 0.15, 3.365, y, 5.56, { r: 0.008, puff: 0.003, amp: or(0.003, 0.02), f: 16, seg: 0.014 });
+    // nước rửa chén, giá úp chén, cốc, giá dao
+    for (const [z, m] of [[6.03, M.sheet], [6.22, M.white]]) { lathe(m, [[0, 0], [0.032, 0], [0.035, 0.01], [0.035, 0.12], [0.014, 0.145], [0.012, 0.165], [0, 0.165]], 3.82, 0.86, z, 24); rod(M.white, 0.005, [3.82, 1.02, z], [3.82, 1.055, z]); rod(M.white, 0.006, [3.825, 1.055, z], [3.785, 1.05, z]); }
+    const wire = (mat, x0, x1, y0, y1, z0, z1, step = 0.022) => { for (const y of [y0, y1]) tube(mat, [[x0, y, z0], [(x0 + x1) / 2, y, z0], [x1, y, z0], [x1, y, (z0 + z1) / 2], [x1, y, z1], [(x0 + x1) / 2, y, z1], [x0, y, z1], [x0, y, (z0 + z1) / 2]], 0.003, 48, true); for (let z = z0; z <= z1 + 1e-6; z += step) { for (const x of [x0, x1]) rod(mat, 0.0015, [x, y0, z], [x, y1, z]); rod(mat, 0.0015, [x0, y0, z], [x1, y0, z]); } for (let x = x0; x <= x1 + 1e-6; x += step) for (const z of [z0, z1]) rod(mat, 0.0015, [x, y0, z], [x, y1, z]); };
+    wire(M.white, 3.56, 3.84, 0.875, 0.965, 6.33, 6.62); for (const [x, z] of [[3.63, 6.39], [3.63, 6.49], [3.74, 6.39]]) mug(x, 0.88, z, M.white); lathe(M.steel, [[0, 0], [0.036, 0], [0.036, 0.11], [0.033, 0.11], [0.033, 0.006], [0, 0.006]], 3.75, 0.88, 6.5, 24); cbox(M.white, 0.24, 0.025, 0.1, 3.7, 0.98, 6.565, 0, 0, 0.1);
+    mug(3.42, 0.86, 6.44, M.white); ball(M.red, 0.012, 3.383, 0.91, 6.44, 1, 0.3, 1);
+    wire(M.steel, 3.72, 3.84, 0.865, 1.04, 6.66, 6.78, 0.02); for (let i = 0; i < 6; i++) { const x = 3.745 + (i % 3) * 0.035, z = 6.69 + (i > 2 ? 0.055 : 0), h = 1.1 + (i % 3) * 0.02; rod(M.steel, 0.004, [x, 0.88, z], [x, h - 0.08, z]); rod(i % 2 ? M.black : M.yellowwood, 0.009, [x, h - 0.08, z], [x, h + 0.02, z]); }
+    // dụng cụ treo trên vách xanh, đúng thứ tự trong ảnh từ trái sang
+    const hang = (mat, z, y, rad, deep, len) => { const g = new THREE.LatheGeometry([[0, deep], [rad * 0.6, deep * 0.9], [rad * 0.92, deep * 0.3], [rad, 0], [rad * 1.03, 0], [rad * 0.95, deep * 0.35], [rad * 0.62, deep], [0, deep * 1.1]].map((q) => new THREE.Vector2(...q)), 36); put(g, mat, 3.875, y, z, 0, 0, Math.PI / 2); if (len) box(M.steel, 3.862, 3.87, y + rad, y + rad + len, z - 0.007, z + 0.007); };
+    rod(M.chrome, 0.005, [3.86, 1.5, 5.5], [3.86, 1.5, 6.25]);
+    hang(M.steel, 5.43, 1.25, 0.15, 0.09); hang(M.steel, 5.84, 1.18, 0.09, 0.05, 0.2); hang(M.steel, 6.03, 1.22, 0.05, 0.05, 0.2);
+    for (const z of [5.575, 5.76]) cushion(M.aqua, 0.012, 0.13, 0.09, 3.862, 1.44, z, { r: 0.005, puff: 0.004, amp: or(0.004, 0.02), f: 18, seg: 0.012 });
+    cyl(M.yellowwood, 0.105, 0.105, 0.014, 3.868, 1.27, 5.745, 0, 0, Math.PI / 2, 36);
+    { const f = new THREE.Shape(); f.moveTo(-0.095, 0); f.lineTo(0.095, 0); f.lineTo(0.095, 0.24); f.quadraticCurveTo(0.09, 0.27, 0.05, 0.3); f.lineTo(-0.05, 0.3); f.quadraticCurveTo(-0.09, 0.27, -0.095, 0.24); f.closePath(); const o = new THREE.Path(); o.absellipse(0, 0.265, 0.035, 0.014, 0, Math.PI * 2); f.holes.push(o); put(new THREE.ExtrudeGeometry(f, { depth: 0.014, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 1, curveSegments: 14 }), M.ash, 3.85, 1.13, 5.65, 0, -Math.PI / 2); }
+    rod(M.ash, 0.014, [3.865, 1.12, 5.95], [3.865, 1.36, 5.95]); rod(M.steel, 0.002, [3.865, 1.36, 5.95], [3.86, 1.5, 5.95]);
+    for (const z of [6.09, 6.195]) { wire(M.white, 3.78, 3.87, 1.34, 1.43, z - 0.045, z + 0.045, 0.018); for (const k of [-0.03, 0.03]) rod(M.white, 0.002, [3.865, 1.43, z + k], [3.86, 1.5, z + k]); for (let i = 0; i < 5; i++) ball(z < 6.1 ? M.linen : M.redwood, 0.017, 3.805 + (i % 2) * 0.035, 1.36, z - 0.028 + (i >> 1) * 0.026); }
+    for (const [z0, n] of [[6.32, 6], [6.57, 4]]) { soft(M.black, 0.012, 0.05, 0.035, 3.877, 1.47, z0, 0.005); for (let i = 0; i < n; i++) { const z = z0 + (i - (n - 1) / 2) * 0.026, l = 0.17 + (i % 3) * 0.035, m = i % 4 === 1 ? M.black : M.steel; rod(m, 0.0045, [3.862, 1.45, z0 + (z - z0) * 0.4], [3.858, 1.45 - l, z]); ball(m, 0.023, 3.857, 1.44 - l, z, 1.5, 0.3, 1); } }
+    hang(M.steel, 6.52, 1.17, 0.055, 0.045, 0.22);
     solid(X0 - 0.02, 3.9, 6.86, 7.45); solid(3.3, 3.9, Z0, 7.45);
   });
   item("ThungRacTreo", () => { // thùng rác trắng móc trên cánh tủ
-    soft(M.white, 0.27, 0.26, 0.17, 3.02, 0.64, 6.79, 0.025); soft(M.white, 0.28, 0.035, 0.18, 3.02, 0.795, 6.79, 0.015); cushion(M.sheer, 0.34, 0.06, 0.22, 3.02, 0.755, 6.79, { r: 0.025, puff: 0.01, amp: 0.05, f: 16, seg: 0.016 }); box(M.black, 2.99, 3.05, 0.66, 0.72, 6.7, 6.704);
+    soft(M.white, 0.27, 0.26, 0.17, 3.15, 0.64, 6.79, 0.025); soft(M.white, 0.28, 0.035, 0.18, 3.15, 0.795, 6.79, 0.015); cushion(M.sheer, 0.34, 0.06, 0.22, 3.15, 0.755, 6.79, { r: 0.025, puff: 0.01, amp: 0.05, f: 16, seg: 0.016 }); box(M.black, 3.12, 3.18, 0.66, 0.72, 6.7, 6.704);
   });
   item("TuBepTren", () => {
-    const Y0 = 1.53, Y1 = 2.13, F = 7.1, B = 7.44;
+    const Y0 = 1.53, Y1 = 2.2, F = 7.1, B = 7.44, YM = 1.87; // cao 67 cm
     const door = (x0, x1, y0, y1) => { box(M.white, x0, x1, y0, y1, F + 0.018, B); box(M.gloss, x0 + 0.002, x1 - 0.002, y0, y1, F, F + 0.018); };
     door(2.85, 3.31, Y0, Y1); door(2.48, 2.85, 1.65, Y1); door(2.1, 2.48, 1.65, Y1); door(1.69, 2.1, Y0, Y1); door(1.31, 1.688, 1.84, Y1);
     // máy hút mùi: ống inox + chụp kính đen cong
     box(M.steel, 2.31, 2.61, 1.51, 1.66, 7.12, 7.42); { const f = new THREE.Shape(); f.moveTo(-0.32, 0); f.quadraticCurveTo(0, 0.075, 0.32, 0); f.lineTo(0.32, -0.012); f.quadraticCurveTo(0, 0.02, -0.32, -0.012); f.closePath(); put(new THREE.ExtrudeGeometry(f, { depth: 0.42, bevelEnabled: false, curveSegments: 24 }), M.screen, 2.46, 1.485, 6.99); } for (let i = 0; i < 5; i++) cyl(M.steel, 0.008, 0.008, 0.006, 2.38 + i * 0.04, 1.507, 6.987, Math.PI / 2);
     // góc mở: kệ chai lọ, rổ trắng
-    for (const y of [Y0, 1.84, Y1 - 0.018]) box(M.white, 3.31, 3.89, y, y + 0.018, F, B); box(M.white, 3.31, 3.89, Y0, Y1, B - 0.015, B); box(M.white, 3.31, 3.328, Y0, Y1, F, B);
-    bottles(3.35, 3.56, Y0 + 0.018, 7.18, 0.13, 0.24, "x"); bottles(3.35, 3.56, Y0 + 0.018, 7.3, 0.13, 0.24, "x"); for (const y of [1.87, 1.9, 1.93]) tube(M.white, [[3.34, y, 7.14], [3.54, y, 7.14], [3.54, y, 7.34], [3.34, y, 7.34]], 0.006, 40, true); box(M.white, 3.34, 3.54, 1.858, 1.868, 7.14, 7.34);
-    // nhánh bồn rửa: khoang đầu đóng, khoang giữa có hai cánh lật đang mở
-    box(M.white, 3.57, 3.89, Y0, Y1, 5.75, 6.12); box(M.gloss, 3.552, 3.57, Y0, Y1, 5.75, 6.12);
-    for (const y of [Y0, 1.82, Y1 - 0.018]) box(M.white, 3.57, 3.89, y, y + 0.018, 6.12, F); box(M.white, 3.875, 3.89, Y0, Y1, 6.12, F); box(M.white, 3.57, 3.89, Y0, Y1, 6.88, 6.9);
-    for (const y of [Y1 - 0.01, 1.83]) { cbox(M.gloss, 0.3, 0.018, 0.74, 3.415, y - 0.03, 6.5, 0, 0, 0.2); for (const z of [6.16, 6.84]) rod(M.steel, 0.006, [3.58, y - 0.16, z], [3.43, y - 0.04, z]); }
-    for (const z of [6.27, 6.48, 6.7]) for (let i = 0; i < 5; i++) lathe(i % 2 ? M.ceramic : M.white, [[0, 0.004], [0.04, 0], [0.075, 0.018], [0.095, 0.045], [0.092, 0.047], [0.07, 0.022], [0, 0.008]], 3.74, 1.84 + i * 0.02, z, 28); for (const z of [6.3, 6.55, 6.76]) for (let i = 0; i < 4; i++) lathe(M.ceramic, [[0, 0], [0.05, 0.002], [0.095, 0.014], [0.05, 0.007], [0, 0.004]], 3.74, Y0 + 0.02 + i * 0.01, z, 28);
+    for (const y of [Y0, YM, Y1 - 0.018]) box(M.white, 3.31, 3.89, y, y + 0.018, F, B); box(M.white, 3.31, 3.89, Y0, Y1, B - 0.015, B); box(M.white, 3.31, 3.328, Y0, Y1, F, B);
+    bottles(3.35, 3.56, Y0 + 0.018, 7.18, 0.13, 0.24, "x"); bottles(3.35, 3.56, Y0 + 0.018, 7.3, 0.13, 0.24, "x"); for (const y of [1.9, 1.93, 1.96]) tube(M.white, [[3.34, y, 7.14], [3.54, y, 7.14], [3.54, y, 7.34], [3.34, y, 7.34]], 0.006, 40, true); box(M.white, 3.34, 3.54, 1.888, 1.898, 7.14, 7.34);
+    // nhánh bồn rửa (IMG_9204): cánh đóng | hai cánh lật đang mở | cánh đóng | góc mở để gia vị
+    const Z = [5.22, 5.51, 6.23, 6.72], P = 3.57;
+    for (const [a, b] of [[Z[0], Z[1]], [Z[2], Z[3]]]) { box(M.white, P, 3.89, Y0, Y1, a, b); box(M.gloss, P - 0.018, P, Y0, Y1, a + 0.002, b - 0.002); }
+    for (const y of [Y0, YM, Y1 - 0.018]) { box(M.white, P, 3.89, y, y + 0.018, Z[1], Z[2]); box(M.white, P, 3.89, y, y + 0.018, Z[3], F); } box(M.white, 3.875, 3.89, Y0, Y1, Z[1], F);
+    const m = (Z[1] + Z[2]) / 2, w = Z[2] - Z[1];
+    for (const y of [Y1, YM + 0.01]) { cbox(M.gloss, 0.32, 0.018, w - 0.006, P - 0.16, y + 0.004, m, 0, 0, -0.05); for (const z of [Z[1] + 0.02, Z[2] - 0.02]) { rod(M.alu, 0.008, [P + 0.02, y - 0.17, z], [P - 0.03, y - 0.08, z]); rod(M.steel, 0.004, [P - 0.03, y - 0.08, z], [P - 0.08, y - 0.01, z]); } rod(M.steel, 0.006, [P - 0.29, y + 0.055, m - 0.09], [P - 0.29, y + 0.055, m + 0.09]); for (const k of [-0.06, 0.06]) rod(M.steel, 0.004, [P - 0.29, y + 0.015, m + k], [P - 0.29, y + 0.055, m + k]); }
+    const dish = (mat, q, h, z, y, flip) => { const p = [[0, 0.004], [q * 0.45, 0], [q * 0.8, h * 0.4], [q, h], [q * 0.97, h], [q * 0.76, h * 0.45], [0, 0.01]].map(([a, b]) => [a, flip ? h - b : b]); lathe(mat, flip ? p.reverse() : p, 3.73, y, z, 32); };
+    const u = YM + 0.018; for (let i = 0; i < 4; i++) dish(M.white, 0.1, 0.025, 5.65, u + i * 0.012); dish(M.white, 0.1, 0.06, 5.87, u); dish(M.mint, 0.1, 0.045, 5.87, u + 0.06, true); for (let i = 0; i < 3; i++) dish(i % 2 ? M.navy : M.ceramic, 0.095 - i * 0.006, 0.07, 6.09, u + i * 0.045, true);
+    rod(M.steel, 0.003, [P + 0.015, u + 0.045, Z[1] + 0.03], [P + 0.015, u + 0.045, Z[2] - 0.03]);
+    const l = Y0 + 0.018; lathe(M.steel, [[0, 0], [0.04, 0], [0.04, 0.11], [0.037, 0.11], [0.037, 0.005], [0, 0.005]], 3.7, l, 5.57, 20); for (let i = 0; i < 6; i++) rod(i % 3 ? M.steel : M.leaf, 0.004, [3.7, l + 0.02, 5.57], [3.7 + Math.cos(i) * 0.035, l + 0.2, 5.57 + Math.sin(i) * 0.03]);
+    lathe(M.chrome, [[0, 0], [0.085, 0], [0.09, 0.01], [0.09, 0.06], [0.08, 0.075], [0, 0.08]], 3.72, l, 5.72, 36); lathe(M.glass, [[0, 0], [0.055, 0], [0.065, 0.13], [0.061, 0.13], [0.052, 0.005], [0, 0.005]], 3.72, l, 5.91, 26);
+    for (let i = 0; i < 4; i++) { const g = new THREE.LatheGeometry([[0, 0], [0.05, 0.002], [0.1, 0.014], [0.05, 0.007], [0, 0.004]].map((p) => new THREE.Vector2(...p)), 32); put(g, i % 2 ? M.sheet : M.ceramic, 3.74, l + 0.1, 6.06 + i * 0.03, Math.PI / 2 - 0.12); }
+    for (const x of [3.65, 3.78]) bottles(Z[3] + 0.03, F - 0.02, l, x, 0.13, 0.25); bottles(Z[3] + 0.03, F - 0.02, u, 3.7, 0.12, 0.22);
   });
   item("TuLanh", () => {
     // Hitachi 2 cánh trên + ngăn đá dưới, rộng 67 cm
@@ -507,10 +572,17 @@ export function createApartment({ materials, tidy = true } = {}) {
     solid(0.05, 0.44, 6.84, 7.45);
   });
   item("ThamCua", () => soft(M.khaki, 0.42, 0.014, 0.66, 0.4, 0.008, 6.42, 0.006));
-  item("CayNuocNong", () => { soft(M.black, 0.3, 1.0, 0.32, 4.14, 0.5, 5.02, 0.02); rod(M.rail, 0.018, [4.14, 1.0, 5.12], [4.14, 1.3, 5.12]); rod(M.rail, 0.018, [4.14, 1.3, 5.13], [4.14, 1.3, 4.93]); cyl(M.blue, 0.07, 0.07, 0.01, 4.14, 1.01, 4.96); mug(4.14, 1.015, 4.96); put(new THREE.PlaneGeometry(0.12, 0.05), M.paper, 3.989, 0.9, 5.0, 0, -Math.PI / 2); solid(3.98, 4.3, 4.85, 5.2); });
+  item("CayNuocNong", () => { // cây nước nóng đen, lưng tựa tường, mặt nhìn về phòng ngủ
+    const x = 4.13, z = 5.02, h = 1.1; soft(M.black, 0.3, h, 0.34, x, h / 2, z, 0.015); box(M.screen, x - 0.135, x + 0.135, 0.46, h - 0.05, z - 0.173, z - 0.169); box(M.screen, x - 0.135, x + 0.135, 0.05, 0.425, z - 0.173, z - 0.169); box(M.alu, x - 0.15, x + 0.15, 0.435, 0.45, z - 0.175, z - 0.165); sign("TOSHIBA", "#141518", "#c9ccd0", 0.05, 0.01, x + 0.08, h - 0.1, z - 0.1745);
+    rod(M.rail, 0.014, [x, h, z + 0.11], [x, h + 0.26, z + 0.11]); cbox(M.steel, 0.045, 0.018, 0.17, x, h + 0.265, z + 0.04); cyl(M.blue, 0.07, 0.07, 0.01, x, h + 0.006, z - 0.04); mug(x, h + 0.012, z - 0.04);
+    put(new THREE.PlaneGeometry(0.18, 0.09), M.paper, x - 0.1515, h - 0.13, z - 0.01, 0, -Math.PI / 2); for (const k of [-0.07, 0.04]) for (let i = 0; i < 9; i++) box(M.rail, x - 0.152, x - 0.149, 0.58 + i * 0.018, 0.586 + i * 0.018, z + k - 0.035, z + k + 0.035);
+    tube(M.rubber, [[x - 0.1, 0.75, z + 0.17], [x - 0.15, 0.5, z + 0.175], [x - 0.13, 0.25, z + 0.175], [x - 0.16, 0.06, z + 0.17]], 0.005, 24); solid(x - 0.15, x + 0.15, z - 0.17, 5.2);
+  });
   item("DoTrenTuBep", () => {
-    const y = 2.13;
-    box(M.white, 3.36, 3.66, y, y + 0.13, 7.12, 7.4); cbox(M.leafCloth, 0.24, 0.12, 0.2, 3.5, y + 0.19, 7.26, 0, or(0, 0.1));
+    const y = 2.2;
+    // hộp nồi lẩu ở góc
+    box(M.white, 3.46, 3.82, y, y + 0.29, 7.1, 7.38); for (const [w, x, z, a] of [[0.36, 3.64, 7.098, Math.PI], [0.28, 3.458, 7.24, -Math.PI / 2]]) { const k = a === Math.PI ? 1 : 0; sign("Kangaroo", "#f4f4f2", "#2f8a3c", w * 0.6, 0.05, x, y + 0.24, z, a); sign("NỒI LẨU ĐIỆN", "#f4f4f2", "#6d7276", w * 0.7, 0.04, x, y + 0.185, z, a); box(M.leafLight, k ? 3.46 : 3.4575, k ? 3.82 : 3.46, y + 0.01, y + 0.035, k ? 7.0975 : 7.1, k ? 7.1 : 7.38); }
+    
     cushion(M.mustard, 0.33, 0.17, 0.25, 3.1, y + 0.085, 7.25, { r: 0.075, puff: 0.03, amp: or(0.025, 0.05), f: 9, seg: 0.022 }); cushion(M.yellow, 0.07, 0.08, 0.05, 2.98, y + 0.21, 7.22, { r: 0.022, puff: 0.01, amp: 0.05, f: 18, seg: 0.012 });
     const hat = (x, z, q, band, rz) => { const g = (p) => { const l = new THREE.LatheGeometry(p.map((v) => new THREE.Vector2(...v)), 40); return l; }; put(g([[q, 0], [q * 1.02, 0.006], [q * 0.58, 0.022], [q * 0.54, 0.09], [q * 0.4, 0.115], [0, 0.12]]), M.straw, x, y + or(0.002, 0.02), z, 0, 0, rz); if (band) put(g([[q * 0.592, 0.024], [q * 0.57, 0.055]]), M.red, x, y + or(0.002, 0.02), z, 0, 0, rz); };
     if (tidy) { hat(2.77, 7.25, 0.13, false, 0); hat(2.46, 7.25, 0.15, true, 0); } else { hat(2.83, 7.26, 0.13, false, 0.12); hat(2.68, 7.22, 0.15, true, -0.12); }
@@ -518,8 +590,8 @@ export function createApartment({ materials, tidy = true } = {}) {
     lathe(M.bottleGreen, [[0, 0], [0.042, 0], [0.044, 0.01], [0.044, 0.14], [0.03, 0.185], [0.015, 0.215], [0, 0.215]], 1.82, y, 7.22); lathe(M.red, [[0.017, 0], [0.018, 0.085], [0, 0.09]], 1.82, y + 0.2, 7.22); box(M.paper, 1.79, 1.85, y + 0.04, y + 0.1, 7.172, 7.176);
     cyl(M.white, 0.035, 0.04, 0.045, 1.6, y + 0.022, 7.2); ball(M.white, 0.042, 1.6, y + 0.075, 7.2); cyl(M.black, 0.022, 0.022, 0.01, 1.6, y + 0.075, 7.158, Math.PI / 2);
     box(M.blue, 1.04, 1.42, y, y + 0.175, 7.16, 7.4); sign("trust", "#1a5fa8", "#f4f4f4", 0.37, 0.165, 1.23, y + 0.088, 7.158); cbox(M.black, 0.28, 0.13, 0.13, 1.2, y + 0.24, 7.27, 0, 0, or(0, 0.05)); sign("thegioididong", "#18191c", "#e8c52a", 0.2, 0.03, 1.2, y + 0.235, 7.203); cbox(M.red, 0.07, 0.1, 0.12, 1.39, y + 0.225, 7.27);
-    // ghế nhựa thấp
-    soft(M.grey, 0.29, 0.03, 0.2, 3.0, 0.225, 6.6, 0.012); for (const k of [-1, 1]) cbox(M.grey, 0.016, 0.22, 0.19, 3.0 + k * 0.135, 0.11, 6.6, 0, 0, k * 0.1); cbox(M.grey, 0.25, 0.06, 0.012, 3.0, 0.18, 6.52);
+    // ghế nhựa thấp màu xanh xám
+    lathe(M.stool, [[0, 0.215], [0.02, 0.215], [0.026, 0.225], [0.1, 0.225], [0.125, 0.215], [0.14, 0.17], [0.132, 0.17], [0.115, 0.205], [0, 0.205]].reverse(), 2.92, 0, 6.52, 40); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2; cbox(M.stool, 0.018, 0.2, 0.11, 2.92 + Math.cos(a) * 0.142, 0.1, 6.52 + Math.sin(a) * 0.142, 0, -a, 0.12); }
   });
   item("DenOpTran", () => {
     box(M.black, 0.62, 0.85, HK - 0.004, HK - 0.001, 7.1, 7.33); lathe(M.cream, [[0.155, 0], [0.16, -0.03], [0.14, -0.045]].reverse(), 1.69, HK, 6.1, 40); lathe(M.white, [[0, -0.075], [0.09, -0.068], [0.14, -0.045]], 1.69, HK, 6.1, 40); lathe(M.white, [[0, -0.035], [0.045, -0.03], [0.055, 0]], 2.16, HK, 6.1, 28);
@@ -530,7 +602,7 @@ export function createApartment({ materials, tidy = true } = {}) {
   });
 
   item("OCamCongTac", () => {
-    for (const [x, y, z, a, sw] of [[1.6, 1.05, 0.05, 0, 0], [0.05, 1.32, 5.78, 1.5708, 1], [0.05, 1.18, 5.78, 1.5708, 1], [4.45, 1.2, 5.2, 3.1416, 1], [3.89, 0.45, 0.6, -1.5708, 0], [7.28, 0.72, 1.12, -1.5708, 0], [7.28, 0.6, 3.03, -1.5708, 0], [4.05, 1.2, 3.6, 1.5708, 1], [3.85, 1.25, -0.05, 3.1416, 1], [VX - 0.05, 0.35, -0.85, -1.5708, 0], [7.35, 1.2, 4.3, -1.5708, 1]]) socket(x, y, z, a, sw);
+    for (const [x, y, z, a, sw] of [[1.6, 1.05, 0.05, 0, 0], [0.05, 1.32, 5.78, 1.5708, 1], [0.05, 1.18, 5.78, 1.5708, 1], [4.45, 1.2, 5.2, 3.1416, 1], [3.89, 0.45, 0.6, -1.5708, 0], [7.28, 0.72, 1.12, -1.5708, 0], [7.28, 0.6, 3.03, -1.5708, 0], [5.55, 1.16, 4.05, 3.1416, 1], [5.55, 1.1, 4.05, 3.1416, 1], [3.85, 1.25, -0.05, 3.1416, 1], [VX - 0.05, 0.35, -0.85, -1.5708, 0], [7.35, 1.2, 4.3, -1.5708, 1]]) socket(x, y, z, a, sw);
   });
 
   /* ===== PHÒNG NGỦ CHÍNH ===== */
@@ -591,15 +663,19 @@ box(M.oak, 7.28, 7.35, 0, 1.08, 0.065, 3.95); for (const z of [1.02, 2.0, 2.98])
     solid(4.0, 6.03, 0.05, 0.66);
   });
   item("HocTuongPhongNgu", () => {
-    box(M.wall, 4.0, 4.3, 0, H, 0.66, 0.95); box(M.wall, 4.0, 4.3, 0, H, 2.95, 3.2); box(M.white, 4.0, 4.28, 1.5, 1.55, 0.95, 2.95);
+    box(M.wall, 4.0, 4.3, 0, H, 0.66, 0.95); box(M.wall, 4.0, 4.3, 0, H, 2.95, 3.2); box(M.white, 4.0, 4.3, 1.47, 1.55, 0.95, 2.95);
     cyl(M.white, 0.02, 0.02, 1.2, 4.03, 2.3, 1.95, Math.PI / 2);
     box(M.black, 4.05, 4.08, 1.55, 1.87, 2.2, 2.7); box(M.navy, 4.08, 4.085, 1.59, 1.83, 2.25, 2.65);
+    box(M.paper, 4.086, 4.089, 1.7, 1.8, 2.28, 2.62); for (let i = 0; i < 8; i++) ball([M.red, M.leaf, M.yellow][i % 3], 0.011, 4.09, 1.735 + (i % 2) * 0.035, 2.31 + i * 0.039, 1, 0.2, 1); // khung ảnh, hộp gỗ, cuộn giấy
+    box(M.redwood, 4.1, 4.2, 1.55, 1.68, 2.3, 2.6); rod(M.white, 0.028, [4.15, 1.71, 2.36], [4.15, 1.71, 2.6]);
     cbox(M.redwood, 0.03, 0.4, 0.04, 4.08, 1.78, 1.9); cbox(M.redwood, 0.03, 0.04, 0.26, 4.08, 1.87, 1.9); pot(M.white, 4.15, 1.55, 2.0, 0.06, 0.12); fern(4.15, 1.66, 2.0, 8, 0.13, M.leaf); for (let i = 0; i < 14; i++) { const c = [4.15 + (R() - 0.5) * 0.13, 1.74 + R() * 0.09, 2 + (R() - 0.5) * 0.18]; for (let k = 0; k < 7; k++) blade(M.red, c, k * 0.9, 1.2 - (k % 2) * 0.5, -0.9, 0.032, 0.03, 3); }
     box(M.leafLight, 4.08, 4.2, 1.55, 1.75, 1.3, 1.52); box(M.ash, 4.08, 4.22, 1.55, 1.72, 1.05, 1.25);
     box(M.white, 4.0, 4.38, 0.25, 0.52, 0.97, 2.93); box(M.oak, 4.0, 4.4, 0.52, 0.55, 0.96, 2.94);
     for (let i = 0; i < 6; i++) cushion(i % 2 ? M.navyDark : M.navy, 0.28, 0.03, 0.34, 4.2 + or(0, 1) * R() * 0.02, 0.57 + i * 0.03, 2.62, { r: 0.014, puff: 0.004, amp: 0.006, f: 14 }); cushion(M.white, 0.2, 0.3, 0.3, 4.2, 0.7, or(2.15, 2.2), { r: 0.03, puff: 0.02, amp: or(0.015, 0.05), f: 10, seg: 0.022 }); cushion(M.blackCloth, 0.22, 0.38, 0.3, 4.2, 0.74, 1.62, { r: 0.09, puff: 0.03, amp: 0.02 });
     solid(4.0, 4.4, 0.66, 3.2);
   });
+  item("DieuHoaPhongNgu", () => { acUnit(0, 2.38, 0); box(M.leafLight, 0.2, 0.27, 2.4, 2.46, 0.1, 0.1125); box(M.tealCloth, 0.3, 0.345, 2.4, 2.46, 0.1, 0.1125); }, [4.85, 3.94, Math.PI]); // trên cửa ra vào
+  item("DoTreoSauCua", () => { rod(M.steel, 0.006, [4.02, 1.78, 3.35], [4.02, 1.78, 3.85]); cushion(M.blackCloth, 0.12, 1.15, 0.24, 4.09, 1.18, 3.5, { r: 0.05, puff: 0.02, amp: 0.02, f: 7, seg: 0.04 }); cushion(M.navyDark, 0.09, 0.85, 0.2, 4.08, 1.33, 3.74, { r: 0.04, puff: 0.02, amp: 0.02, f: 8, seg: 0.04 }); }); // áo khoác, túi đen sau cánh cửa
   item("ThamPhongNgu", () => cushion(M.grey, 0.42, 0.018, 0.62, 6.78, 0.01, 0.36, { r: 0.008, puff: 0, amp: 0.003 }));
 
   /* ===== PHÒNG LÀM VIỆC ===== */
@@ -638,7 +714,7 @@ box(M.oak, 7.28, 7.35, 0, 1.08, 0.065, 3.95); for (const z of [1.02, 2.0, 2.98])
   item("DenTuypPhongLamViec", () => { box(M.white, VX - 0.1, VX - 0.05, 2.3, 2.345, -2.05, -0.85); cyl(M.ceramic, 0.014, 0.014, 1.14, VX - 0.11, 2.32, -1.45, Math.PI / 2); });
   item("MocTreo", () => { box(M.steel, 3.76, 4.1, 1.88, 1.9, -0.056, -0.05); for (let i = 0; i < 6; i++) tube(M.steel, [[3.79 + i * 0.056, 1.89, -0.056], [3.79 + i * 0.056, 1.86, -0.085], [3.79 + i * 0.056, 1.885, -0.1]], 0.004, 8); });
   item("LenGo", () => { // len chân tường gỗ hai phòng ngủ
-    const h = 0.085, t = 0.018; for (const [a, b, c, d] of [[2.65, VX - 0.05, -3.05, -3.05 + t], [2.82, 2.82 + t, -3.05, -1.12], [VX - 0.05 - t, VX - 0.05, -3.05, -0.05], [3.76, VX - 0.05, -0.05 - t, -0.05], [4.0, 4.39, 4.05 - t, 4.05], [5.31, 6.39, 4.05 - t, 4.05], [7.35 - t, 7.35, 0.05, 4.05]]) box(M.ash, a, b, 0, h, c, d);
+    const h = 0.085, t = 0.018; for (const [a, b, c, d] of [[2.65, VX - 0.05, -3.05, -3.05 + t], [2.82, 2.82 + t, -3.05, -1.12], [VX - 0.05 - t, VX - 0.05, -3.05, -0.05], [3.76, VX - 0.05, -0.05 - t, -0.05], [4.0, 4.39, 4.05 - t, 4.05], [5.31, 5.86, 4.05 - t, 4.05], [6.73, 7.35, 4.05 - t, 4.05], [7.35 - t, 7.35, 0.05, 4.05]]) box(M.ash, a, b, 0, h, c, d);
   });
   item("MayHutBui", () => { soft(M.black, 0.24, 0.16, 0.26, 5.11, 0.08, -0.24, 0.05); cyl(M.white, 0.05, 0.05, 0.4, 5.12, 0.38, -0.22); tube(M.white, [[5.12, 0.5, -0.22], [5.12, 0.95, -0.16], [5.12, 1.08, -0.2], [5.12, 1.06, -0.3], [5.12, 0.96, -0.3]], 0.014, 20); }, [VX - 5.3, 0]);
 
@@ -651,7 +727,7 @@ box(M.oak, 7.28, 7.35, 0, 1.08, 0.065, 3.95); for (const z of [1.02, 2.0, 2.98])
   };
   const basin = () => { lathe(M.ceramic, [[0, 0.74], [0.08, 0.73], [0.17, 0.78], [0.245, 0.87], [0.255, 0.895], [0.235, 0.9], [0.21, 0.88], [0.14, 0.8], [0.03, 0.775], [0, 0.775]], 0, 0, -0.24, 44, 1, 0.88); lathe(M.ceramic, [[0.11, 0], [0.105, 0.03], [0.075, 0.3], [0.085, 0.6], [0.12, 0.76]], 0, 0, -0.18, 28); cyl(M.chrome, 0.02, 0.02, 0.006, 0, 0.782, -0.24); soft(M.ceramic, 0.34, 0.05, 0.1, 0, 0.88, -0.05, 0.02); cyl(M.chrome, 0.018, 0.022, 0.09, 0, 0.94, -0.06); tube(M.chrome, [[0, 0.96, -0.06], [0, 0.985, -0.1], [0, 0.965, -0.17]], 0.01, 12); box(M.steel, -0.265, 0.265, 1.235, 1.915, -0.02, -0.012); box(M.mirror, -0.25, 0.25, 1.25, 1.9, -0.024, -0.018); box(M.glass, -0.25, 0.25, 1.15, 1.158, -0.13, -0.012); solid(-0.24, 0.24, -0.46, 0); };
   item("BonCauChung", toilet, [4.75, 7.42, 0]); item("LavaboChung", basin, [4.02, 6.15, -Math.PI / 2]);
-  item("KeWCChung", () => { for (const y of [1.45, 1.75, 2.0]) box(M.walnut, 4.45, 5.05, y, y + 0.02, 7.3, 7.43); for (const x of [4.45, 5.03]) box(M.walnut, x, x + 0.02, 1.45, 2.02, 7.3, 7.43); bottles(4.5, 4.98, 1.47, 7.36, 0.12, 0.22, "x"); bottles(4.5, 4.98, 1.77, 7.36, 0.1, 0.2, "x"); });
+  item("KeWCChung", () => { for (const y of [1.45, 1.75, 2.0]) box(M.walnut, 4.45, 5.05, y, y + 0.02, 7.3, 7.43); for (const x of [4.45, 5.03]) box(M.walnut, x, x + 0.02, 1.45, 2.02, 7.3, 7.43); bottles(4.5, 4.98, 1.47, 7.36, 0.12, 0.22, "x"); bottles(4.5, 4.98, 1.77, 7.36, 0.1, 0.2, "x"); cushion(M.yellow, 0.34, 0.11, 0.12, 4.75, 2.075, 7.36, { r: 0.04, puff: 0.02, amp: 0.03, f: 12, seg: 0.018 }); });
   item("BonCauNgu", toilet, [5.58, 5.95, -Math.PI / 2]); item("LavaboNgu", basin, [5.58, 5.15, -Math.PI / 2]);
   item("PhongTamKinh", () => {
     box(M.glass, 5.55, 6.4, 0.02, 1.95, 6.44, 6.45); box(M.glass, 6.45, 7.35, 0.02, 1.95, 6.44, 6.45); box(M.steel, 5.55, 7.35, 1.95, 1.98, 6.43, 6.46); rod(M.chrome, 0.012, [6.52, 0.9, 6.4], [6.52, 1.15, 6.4]);
