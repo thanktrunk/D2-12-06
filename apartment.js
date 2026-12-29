@@ -50,7 +50,7 @@ const WALLS = [
 
 /* ---------- dựng hình ---------- */
 // tidy: true = đủ món như ảnh nhưng xếp ngay ngắn; false = để lộn xộn y như ảnh chụp
-export function createApartment({ materials, tidy = true } = {}) {
+export function createApartment({ materials, tidy = true, coarse = false } = {}) {
   const M = materials ?? makeMaterials();
   const or = (neat, asShot) => (tidy ? neat : asShot);
   const root = new THREE.Group(); root.name = "CanHo";
@@ -123,7 +123,7 @@ export function createApartment({ materials, tidy = true } = {}) {
     g.computeVertexNormals(); put(g, mat); return [b[0] + cx * r, b[1] + y, b[2] + cz * r];
   }
   const cyl = (mat, r0, r1, h, x, y, z, rx, ry, rz, seg = 20) => put(new THREE.CylinderGeometry(r0, r1, h, seg), mat, x, y, z, rx, ry, rz);
-  const ball = (mat, r, x, y, z, sy = 1, sx = 1, sz = 1) => { const g = new THREE.SphereGeometry(r, 20, 14); g.scale(sx, sy, sz); put(g, mat, x, y, z); };
+  const ball = (mat, r, x, y, z, sy = 1, sx = 1, sz = 1) => { const g = new THREE.SphereGeometry(r, ...(!coarse ? [20, 14] : r < 0.03 ? [10, 7] : [14, 10])); g.scale(sx, sy, sz); put(g, mat, x, y, z); };
   const rod = (mat, r, a, b) => {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
     const g = new THREE.CylinderGeometry(r, r, d.length(), 8);

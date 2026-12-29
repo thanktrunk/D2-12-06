@@ -121,7 +121,7 @@ const canvas = renderer.domElement;
 const scene = new THREE.Scene();
 const materials = await prepareMaterials((t) => loading.step(0.28 + t * 0.42, "Đang tạo vân gỗ, đá và vải"), Q.texture);
 await loading.step(0.72, "Đang bày đồ đạc");
-const apt = createApartment({ materials, tidy: !query.has("nhuanh") }); // ?nhuanh: để lộn xộn y như ảnh chụp
+const apt = createApartment({ materials, tidy: !query.has("nhuanh"), coarse: lite }); // ?nhuanh: để lộn xộn y như ảnh chụp
 await loading.step(0.86, "Đang bật đèn");
 const house = lite ? new THREE.Group() : new THREE.ClippingGroup(); // cho thanh "Cắt tường"
 house.add(apt.root); scene.add(house);
@@ -144,8 +144,31 @@ const bulbs = [[1.9, 1.7, 5.5], [2.0, 5.3, 5.5], [5.6, 2.3, 5.5], [4.3, -1.5, 5.
   l.castShadow = true; l.shadow.mapSize.set(Q.bulb, Q.bulb); l.shadow.normalBias = 0.03; l.shadow.bias = -0.002; l.shadow.radius = 4; once(l);
   scene.add(l); return l;
 });
-for (const [x, z] of apt.lampSpots) { // chùm hẹp nên không lọt qua tường
-  const l = new THREE.SpotLight(WARM, 0, 3.4, 0.72, 1, 2); l.position.set(x, ceilAt(x, z) - 0.04, z); l.target.position.set(x, 0, z); l.userData.power = (x > 3.95 && z > 5) || (z < -0.1 && x < 1.6) ? 24 : 9; scene.add(l, l.target); bulbs.push(l);
+const lampPower = (x, z) => ((x > 3.95 && z > 5) || (z < -0.1 && x < 1.6) ? 24 : 9);
+const lampShare = { value: 0 }; // độ sáng chung của đèn âm trần ở bản nhẹ
+if (lite && !query.has("nuong")) {
+  // 11 SpotLight chiếm hơn nửa thời gian vẽ: bản nhẹ cộng thẳng ánh sáng của chúng vào phần khuếch tán, cùng công thức suy giảm, bỏ đốm phản quang
+  const color = new THREE.Color(WARM), f = (n) => n.toFixed(4);
+  const rows = apt.lampSpots.map(([x, z]) => `vec4(${[x, ceilAt(x, z) - 0.04, z, lampPower(x, z)].map(f).join(", ")})`);
+  const patch = (shader) => {
+    shader.uniforms.lampShare = lampShare;
+    shader.fragmentShader = `uniform float lampShare;\nconst vec4 lampAt[${rows.length}] = vec4[${rows.length}](${rows.join(", ")});\n` + shader.fragmentShader.replace("#include <lights_fragment_begin>", `#include <lights_fragment_begin>
+    {
+      vec3 at = cameraPosition - vViewPosition * mat3(viewMatrix), face = normal * mat3(viewMatrix); // toạ độ nhà
+      float sum = 0.0;
+      for (int i = 0; i < ${rows.length}; i++) {
+        vec3 to = lampAt[i].xyz - at; float d2 = dot(to, to);
+        if (to.y > 0.0 && d2 < 11.56 && to.y * to.y > d2 * ${f(Math.cos(0.72) ** 2)}) {
+          float inv = inversesqrt(d2), q = d2 / 11.56, w = 1.0 - q * q;
+          sum += lampAt[i].w * max(dot(face, to) * inv, 0.0) * smoothstep(${f(Math.cos(0.72))}, 1.0, to.y * inv) * w * w / max(d2, 0.01);
+        }
+      }
+      reflectedLight.directDiffuse += sum * lampShare * vec3(${[color.r, color.g, color.b].map(f).join(", ")}) * BRDF_Lambert(material.diffuseContribution);
+    }`);
+  };
+  for (const m of new Set(Object.values(apt.materials))) if (m.isMeshStandardMaterial) m.onBeforeCompile = patch;
+} else for (const [x, z] of apt.lampSpots) { // chùm hẹp nên không lọt qua tường
+  const l = new THREE.SpotLight(WARM, 0, 3.4, 0.72, 1, 2); l.position.set(x, ceilAt(x, z) - 0.04, z); l.target.position.set(x, 0, z); l.userData.power = lampPower(x, z); scene.add(l, l.target); bulbs.push(l);
 }
 
 /* ánh sáng gián tiếp: lưới đầu dò nướng một lần mỗi khi đổi ngày/đêm */
@@ -253,6 +276,7 @@ function light() {
   scene.background = walk ? skyTex[night ? "night" : "day"] : new THREE.Color(night ? 0x11151d : 0xd3d9de);
   scene.backgroundIntensity = night || !walk ? 1 : 1.6;
   sun.intensity = night ? 0 : walk ? 5 : 3.4;
+  lampShare.value = night ? 1 : walk ? 0.3 : 0;
   for (const b of bulbs) b.intensity = b.userData.power * (night ? 1 : walk ? 0.3 : 0.0001);
   for (const b of city.children) b.material = city.userData[night ? "night" : "day"];
   scene.environmentIntensity = 0.3; grid.intensity = night ? 0.75 : 1.25;
@@ -357,6 +381,17 @@ function tags() {
 function resize() { camera.aspect = innerWidth / innerHeight; if (mode === "walk" && !fly) camera.fov = walkFov(); camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); wake(); }
 addEventListener("resize", resize);
 
+// bản nhẹ: đo nhịp khung hình khi đang di chuyển, chậm hơn khoảng 40 hình/giây thì hạ độ nét một nấc
+const pace = { ms: 0, n: 0, last: 0 };
+function keepPace(now) {
+  const gap = now - pace.last; pace.last = now;
+  if (!settled || gap > 250) return; // vừa nghỉ, hoặc đang nướng sáng: không tính
+  pace.ms += gap;
+  if (++pace.n < 24) return;
+  const slow = pace.ms / pace.n > 25, ratio = renderer.getPixelRatio(); pace.ms = pace.n = 0;
+  if (slow && ratio > 1) { renderer.setPixelRatio(Math.max(1, ratio - 0.25)); wake(); }
+}
+
 /* hậu kỳ: che khuất môi trường (AO) chỉ tác động ánh sáng gián tiếp + quầng sáng đèn nhẹ */
 let pipeline, aoPass, glow;
 if (!lite) {
@@ -395,7 +430,7 @@ renderer.setAnimationLoop(() => {
   if (!lastView.equals(camera.matrixWorld) || !lastProj.equals(camera.projectionMatrix)) { lastView.copy(camera.matrixWorld); lastProj.copy(camera.projectionMatrix); wake(); }
   // bấm vào phòng khi trang còn khởi động thì lần nướng đầu thiếu sáng: nướng lại một lần khi đã ổn định
   if (!settled && awake === 0 && !fly) { settled = true; for (const l of [sun, ...bulbs]) if (l.castShadow) l.shadow.needsUpdate = true; bakeLight(); wake(); loading.done(); }
-  if (awake > 0) { awake--; if (lite) renderer.render(scene, camera); else { glow.strength.value = mode === "walk" ? 0.12 : 0; pipeline.render(); } viewer.frames++; }
+  if (awake > 0) { awake--; if (lite) { keepPace(performance.now()); renderer.render(scene, camera); } else { glow.strength.value = mode === "walk" ? 0.12 : 0; pipeline.render(); } viewer.frames++; }
 });
 
 resize();
