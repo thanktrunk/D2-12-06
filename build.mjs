@@ -1,4 +1,4 @@
-// Gộp dev.html + apartment.js + materials.js thành index.html mở được bằng cách bấm đúp (file://).
+// Gộp dev.html + apartment.js + materials.js + light.js thành index.html mở được bằng cách bấm đúp (file://).
 // Chạy lại sau khi sửa mã: node build.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -8,8 +8,8 @@ const dataUrl = (js) => "data:text/javascript;charset=utf-8;base64," + Buffer.fr
 
 const materials = dataUrl(read("materials.js"));
 const apartment = dataUrl(swap(read("apartment.js"), '"./materials.js"', '"app/materials"'));
-let html = swap(read("dev.html"), '"./apartment.js"', '"app/apartment"');
-html = swap(html, '{ "imports": {', `{ "imports": {\n  "app/materials": "${materials}",\n  "app/apartment": "${apartment}",`);
-html = swap(html, "<head>", "<head>\n<!-- File sinh tự động bởi build.mjs; sửa dev.html, apartment.js, materials.js -->");
+let html = swap(swap(read("dev.html"), '"./apartment.js"', '"app/apartment"'), '"./light.js"', '"app/light"');
+html = swap(html, '{ "imports": {', `{ "imports": {\n  "app/materials": "${materials}",\n  "app/apartment": "${apartment}",\n  "app/light": "${dataUrl(read("light.js"))}",`);
+html = swap(html, "<head>", "<head>\n<!-- File sinh tự động bởi build.mjs; sửa dev.html, apartment.js, materials.js, light.js -->");
 writeFileSync(new URL("index.html", import.meta.url), html);
 console.log("Đã ghi index.html", (html.length / 1024).toFixed(0) + " KB");

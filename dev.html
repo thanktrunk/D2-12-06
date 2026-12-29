@@ -35,13 +35,31 @@
   body.loading > :not(#load) { visibility: hidden; }
   @media (prefers-reduced-motion: reduce) { #load, #load .ink { transition: none; } }
 </style>
-<script type="importmap">
+<script type="application/json" id="libs">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
 } }
+</script>
+<script>
+  // Máy cảm ứng (iPad tự nhận là Mac) bị giới hạn bộ nhớ, trang nặng sẽ bị iOS đóng: dùng bản nhẹ với WebGLRenderer.
+  // ?nhe ép bản nhẹ, ?dep ép bản đầy đủ
+  const LITE = /[?&]nhe\b/.test(location.search) || (!/[?&]dep\b/.test(location.search) && (matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))));
+  // Nếu lần trước trang bị máy đóng giữa chừng (không kịp xoá dấu "mo") thì từ nay dùng mức thấp nhất
+  const memo = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+  if (LITE) {
+    if (memo("canho-mo")) memo("canho-thap", "1");
+    const mark = () => memo("canho-mo", document.hidden ? null : "1");
+    mark(); addEventListener("visibilitychange", mark); addEventListener("pagehide", () => memo("canho-mo", null)); addEventListener("pageshow", mark);
+  }
+  const LOW = LITE && (/[?&]thap\b/.test(location.search) || !!memo("canho-thap"));
+  {
+    const map = JSON.parse(document.getElementById("libs").textContent), s = document.createElement("script");
+    if (LITE) map.imports.three = map.imports.three.replace("three.webgpu", "three.module");
+    s.type = "importmap"; s.textContent = JSON.stringify(map); document.head.append(s);
+  }
 </script>
 </head>
 <body class="loading">
@@ -76,32 +94,37 @@
 <div id="stick" aria-hidden="true"><i></i></div>
 <script type="module" onerror="loading.fail('Không tải được three.js', true)">
 import * as THREE from "three";
-import { pass, mrt, normalView, positionView, screenUV, builtinAOContext, reflector, float, vec3 } from "three/tsl";
-import { ao } from "three/addons/tsl/display/GTAONode.js";
-import { denoise } from "three/addons/tsl/display/DenoiseNode.js";
-import { bloom } from "three/addons/tsl/display/BloomNode.js";
-import { LightProbeGrid } from "three/addons/lighting/LightProbeGrid.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createApartment, prepareMaterials, ROOMS, ceilAt } from "./apartment.js";
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
+const lite = LITE;
+const Q = LOW ? { ratio: 1, texture: 0.25, sun: 1024, bulb: 256, env: 64 } : lite ? { ratio: 1.5, texture: 0.5, sun: 2048, bulb: 512, env: 128 } : { ratio: 1.5, texture: 1, sun: 4096, bulb: 1024, env: 256 };
+// chỉ bản đầy đủ mới tải các phần chạy trên WebGPURenderer
+const [TSL, { ao }, { denoise }, { bloom }] = lite ? [{}, {}, {}, {}] : await Promise.all([import("three/tsl"), import("three/addons/tsl/display/GTAONode.js"), import("three/addons/tsl/display/DenoiseNode.js"), import("three/addons/tsl/display/BloomNode.js")]);
+const { pass, mrt, normalView, positionView, screenUV, builtinAOContext, reflector, float } = TSL;
+const LightProbeGrid = lite ? (await import("three/addons/lighting/LightProbeGridWebGL.js")).LightProbeGridWebGL : (await import("three/addons/lighting/LightProbeGrid.js")).LightProbeGrid;
 await loading.step(0.25, "Đang khởi động đồ hoạ");
-const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: query.has("webgl") });
-await renderer.init();
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const renderer = lite ? new THREE.WebGLRenderer({ antialias: true }) : new THREE.WebGPURenderer({ antialias: true, forceWebGL: query.has("webgl") });
+if (!lite) await renderer.init();
+renderer.setPixelRatio(Math.min(devicePixelRatio, Q.ratio));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
 document.body.prepend(renderer.domElement);
+if (lite) renderer.domElement.addEventListener("webglcontextlost", () => { // máy thu hồi đồ hoạ: mở lại ở mức thấp nhất, chỉ một lần
+  if (LOW) return loading.fail("mất ngữ cảnh đồ hoạ");
+  memo("canho-thap", "1"); location.reload();
+});
 const canvas = renderer.domElement;
 
 const scene = new THREE.Scene();
-const materials = await prepareMaterials((t) => loading.step(0.28 + t * 0.42, "Đang tạo vân gỗ, đá và vải"));
+const materials = await prepareMaterials((t) => loading.step(0.28 + t * 0.42, "Đang tạo vân gỗ, đá và vải"), Q.texture);
 await loading.step(0.72, "Đang bày đồ đạc");
 const apt = createApartment({ materials, tidy: !query.has("nhuanh") }); // ?nhuanh: để lộn xộn y như ảnh chụp
 await loading.step(0.86, "Đang bật đèn");
-const house = new THREE.ClippingGroup(); // cho thanh "Cắt tường"
-house.enabled = false; house.add(apt.root); scene.add(house);
+const house = lite ? new THREE.Group() : new THREE.ClippingGroup(); // cho thanh "Cắt tường"
+house.add(apt.root); scene.add(house);
 const fan = apt.root.getObjectByName("QuatTran");
 fan.traverse((o) => (o.castShadow = false));
 const dome = apt.root.getObjectByName("DenOpTran");
@@ -111,14 +134,14 @@ const center = new THREE.Vector3(3.7, 0.6, 2.2);
 const once = (l) => { l.shadow.autoUpdate = false; l.shadow.needsUpdate = true; };
 const sun = new THREE.DirectionalLight(0xfff0d8, 4);
 sun.position.set(-4, 13, -5); sun.target.position.copy(center);
-sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.normalBias = 0.025; sun.shadow.bias = -0.0003; sun.shadow.radius = 2;
+sun.castShadow = true; sun.shadow.mapSize.set(Q.sun, Q.sun); sun.shadow.normalBias = 0.025; sun.shadow.bias = -0.0003; sun.shadow.radius = 2;
 Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
 once(sun); scene.add(sun, sun.target);
 for (const k of ["wall", "ceiling"]) apt.materials[k].shadowSide = THREE.DoubleSide; // đổ bóng từ mặt ngoài, nắng không rò ở mép tường
 const WARM = 0xffecd4;
 const bulbs = [[1.9, 1.7, 5.5], [2.0, 5.3, 5.5], [5.6, 2.3, 5.5], [4.3, -1.5, 5.8]].map(([x, z, power]) => {
   const l = new THREE.PointLight(WARM, power, 9, 2); l.position.set(x, 2.33, z); l.userData.power = power;
-  l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.normalBias = 0.03; l.shadow.bias = -0.002; l.shadow.radius = 4; once(l);
+  l.castShadow = true; l.shadow.mapSize.set(Q.bulb, Q.bulb); l.shadow.normalBias = 0.03; l.shadow.bias = -0.002; l.shadow.radius = 4; once(l);
   scene.add(l); return l;
 });
 for (const [x, z] of apt.lampSpots) { // chùm hẹp nên không lọt qua tường
@@ -128,32 +151,45 @@ for (const [x, z] of apt.lampSpots) { // chùm hẹp nên không lọt qua tư�
 /* ánh sáng gián tiếp: lưới đầu dò nướng một lần mỗi khi đổi ngày/đêm */
 const grid = new LightProbeGrid(7.5, 2.7, 10.7, 10, 4, 14);
 grid.position.set(3.7, 1.35, 2.2); scene.add(grid);
+// bản nhẹ dùng kết quả tính sẵn trong light.js (?nuong: vẫn tính tại chỗ, để tạo lại light.js)
+const ready = {};
+if (lite && !query.has("nuong")) {
+  const { size, data } = await import("./light.js");
+  for (const k in data) {
+    const t = ready[k] = new THREE.Data3DTexture(new Uint16Array(Uint8Array.from(atob(data[k]), (c) => c.charCodeAt(0)).buffer), ...size);
+    t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  }
+}
 const pmrem = new THREE.PMREMGenerator(renderer);
 const bigItems = new Set(["Tuong", "San", "Tran", "Sofa", "ThamTrai", "VachTV", "KeKhungGo", "TuBepDuoi", "TuBepTren", "TuLanh", "KeGiay", "GiuongNgu", "TuQuanAo", "HocTuongPhongNgu", "BanAn", "TuPhongLamViec", "BanPhongLamViec", "CuaChinh"]);
 function bakeLight() {
   const hidden = apt.root.children.filter((o) => o.visible && !bigItems.has(o.name));
   const spec = scene.environmentIntensity; scene.environment = null;
   hidden.forEach((o) => (o.visible = false)); mirrorOn(false);
-  grid.bake(renderer, scene, { bounces: 2, cubemapSize: 8, near: 0.004, far: 60 });
+  const light = ready[`${mode === "walk" ? "walk" : "orbit"}|${night}`];
+  if (light) { grid.texture = light; grid.updateBoundingBox(); }
+  else grid.bake(renderer, scene, { bounces: 2, cubemapSize: 8, near: 0.004, far: 60 });
   hidden.forEach((o) => (o.visible = true));
   // phản chiếu: chụp chính căn phòng đang đứng làm bản đồ môi trường
   envRT?.dispose();
-  envRT = pmrem.fromScene(scene, 0, 0.05, 80, { size: 256, position: envAt });
+  envRT = pmrem.fromScene(scene, 0, 0.05, 80, { size: Q.env, position: envAt });
   scene.environment = envRT.texture;
   for (const k of ["steel", "chrome", "mirror", "screen", "blue", "ceramic", "rail", "fridge"]) { const m = apt.materials[k], first = !m.envMap; m.envMap = envRT.texture; m.envMapIntensity = m.metalness > 0.4 ? 1.1 : 0.6; if (first) m.needsUpdate = true; } scene.environmentIntensity = spec; mirrorOn(true);
 }
 let envRT = null; const envAt = new THREE.Vector3(2.2, 1.5, 3.4);
 
 /* sàn đá bóng: phản chiếu phẳng theo góc nhìn (Fresnel) */
-const mirrorNode = reflector({ resolutionScale: 0.5, bounces: false, generateMipmaps: true });
-mirrorNode.target.rotateX(-Math.PI / 2); scene.add(mirrorNode.target);
-const facing = normalView.dot(positionView.normalize().negate()).clamp(0, 1);
-const mirrorAmount = float(0.06).add(float(0.75).mul(facing.oneMinus().pow(3)));
-const polished = [apt.materials.marble];
-const swaps = new Map();
-for (const src of polished) {
-  const n = new THREE.MeshStandardNodeMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(n, src); n.name = src.name;
-  n.normalScale.copy(src.normalScale); n.emissiveNode = mirrorNode.level(1.6).rgb.mul(mirrorAmount); swaps.set(src, n);
+const swaps = new Map(); // bản nhẹ để trống: sàn chỉ phản chiếu bản đồ môi trường
+if (!lite) {
+  const mirrorNode = reflector({ resolutionScale: 0.5, bounces: false, generateMipmaps: true });
+  mirrorNode.target.rotateX(-Math.PI / 2); scene.add(mirrorNode.target);
+  const facing = normalView.dot(positionView.normalize().negate()).clamp(0, 1);
+  const mirrorAmount = float(0.06).add(float(0.75).mul(facing.oneMinus().pow(3)));
+  const polished = [apt.materials.marble];
+  for (const src of polished) {
+    const n = new THREE.MeshStandardNodeMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(n, src); n.name = src.name;
+    n.normalScale.copy(src.normalScale); n.emissiveNode = mirrorNode.level(1.6).rgb.mul(mirrorAmount); swaps.set(src, n);
+  }
 }
 const polishedMeshes = []; apt.root.traverse((o) => { if (swaps.has(o.material)) polishedMeshes.push([o, o.material]); });
 function mirrorOn(on) { for (const [o, src] of polishedMeshes) o.material = on ? swaps.get(src) : src; }
@@ -196,7 +232,9 @@ function flyTo(pos, look, fov) {
   orbit.enabled = false;
 }
 const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 2.75);
-house.clippingPlanes = [clip];
+if (!lite) house.clippingPlanes = [clip];
+function cut() { const on = mode === "orbit" && clip.constant < 2.75; if (lite) renderer.clippingPlanes = on ? [clip] : []; else house.enabled = on; }
+cut();
 let baked = "", settled = false;
 function setMode(next) {
   mode = next;
@@ -204,7 +242,7 @@ function setMode(next) {
   document.body.classList.toggle("walk", walk);
   $("bOrbit").setAttribute("aria-pressed", !walk); $("bWalk").setAttribute("aria-pressed", walk);
   apt.ceiling.visible = apt.lamps.visible = fan.visible = dome.visible = city.visible = walk;
-  house.enabled = !walk && clip.constant < 2.75;
+  cut();
   $("hint").textContent = walk ? (matchMedia("(pointer: coarse)").matches ? "Đẩy cần tròn để đi, kéo màn hình để nhìn" : "Phím mũi tên để đi, W A S D hoặc kéo chuột để nhìn, Shift để đi nhanh") : `Kéo để xoay, ${matchMedia("(pointer: coarse)").matches ? "chụm hai ngón" : "cuộn"} để phóng to, bấm tên phòng để vào xem`;
   light();
 }
@@ -243,7 +281,7 @@ $("bOrbit").onclick = () => overview(false);
 $("bPlan").onclick = () => overview(true);
 $("bWalk").onclick = () => enter(ROOMS[0]);
 $("bNight").onclick = () => { night = !night; light(); };
-$("cut").oninput = (e) => { clip.constant = +e.target.value; house.enabled = clip.constant < 2.75; wake(); };
+$("cut").oninput = (e) => { clip.constant = +e.target.value; cut(); wake(); };
 
 async function exportGLB() {
   const { GLTFExporter } = await import("three/addons/exporters/GLTFExporter.js");
@@ -254,6 +292,7 @@ async function exportGLB() {
   finally { mirrorOn(true); parts.forEach((o, i) => (o.visible = was[i])); }
 }
 $("bSave").onclick = async () => {
+  if (lite) return Object.assign(document.createElement("a"), { href: "apartment.glb", download: "apartment.glb" }).click(); // bản đầy đủ có sẵn, khỏi dựng lại trong bộ nhớ
   const url = URL.createObjectURL(new Blob([await exportGLB()], { type: "model/gltf-binary" }));
   Object.assign(document.createElement("a"), { href: url, download: "apartment.glb" }).click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -319,22 +358,25 @@ function resize() { camera.aspect = innerWidth / innerHeight; if (mode === "walk
 addEventListener("resize", resize);
 
 /* hậu kỳ: che khuất môi trường (AO) chỉ tác động ánh sáng gián tiếp + quầng sáng đèn nhẹ */
-const pipeline = new THREE.RenderPipeline(renderer);
-const pre = pass(scene, camera, { samples: 0 }); pre.transparent = false; pre.setMRT(mrt({ output: normalView }));
-const aoPass = ao(pre.getTextureNode("depth"), pre.getTextureNode(), camera);
-aoPass.radius.value = 0.45; aoPass.scale.value = 1.8; aoPass.resolutionScale = 0.6;
-const smoothAO = denoise(aoPass.getTextureNode(), { depth: pre.getTextureNode("depth"), normal: pre.getTextureNode(), camera });
-const main = pass(scene, camera);
-main.contextNode = builtinAOContext(smoothAO.getTextureNode().sample(screenUV).r);
-const color = main.getTextureNode("output");
-const glow = bloom(color, 0.12, 0.5, 1.2);
-pipeline.outputNode = color.add(glow);
+let pipeline, aoPass, glow;
+if (!lite) {
+  pipeline = new THREE.RenderPipeline(renderer);
+  const pre = pass(scene, camera, { samples: 0 }); pre.transparent = false; pre.setMRT(mrt({ output: normalView }));
+  aoPass = ao(pre.getTextureNode("depth"), pre.getTextureNode(), camera);
+  aoPass.radius.value = 0.45; aoPass.scale.value = 1.8; aoPass.resolutionScale = 0.6;
+  const smoothAO = denoise(aoPass.getTextureNode(), { depth: pre.getTextureNode("depth"), normal: pre.getTextureNode(), camera });
+  const main = pass(scene, camera);
+  main.contextNode = builtinAOContext(smoothAO.getTextureNode().sample(screenUV).r);
+  const color = main.getTextureNode("output");
+  glow = bloom(color, 0.12, 0.5, 1.2);
+  pipeline.outputNode = color.add(glow);
+}
 
 // cảnh tĩnh: chỉ vẽ khi camera hoặc ánh sáng đổi
 let awake = 30; const lastView = new THREE.Matrix4(), lastProj = new THREE.Matrix4();
 function wake() { awake = 8; }
 
-const viewer = (window.viewer = { frames: 0 });
+const viewer = (window.viewer = { frames: 0, lite, low: LOW });
 const timer = new THREE.Timer(); timer.connect(document);
 renderer.setAnimationLoop(() => {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
@@ -353,7 +395,7 @@ renderer.setAnimationLoop(() => {
   if (!lastView.equals(camera.matrixWorld) || !lastProj.equals(camera.projectionMatrix)) { lastView.copy(camera.matrixWorld); lastProj.copy(camera.projectionMatrix); wake(); }
   // bấm vào phòng khi trang còn khởi động thì lần nướng đầu thiếu sáng: nướng lại một lần khi đã ổn định
   if (!settled && awake === 0 && !fly) { settled = true; for (const l of [sun, ...bulbs]) if (l.castShadow) l.shadow.needsUpdate = true; bakeLight(); wake(); loading.done(); }
-  if (awake > 0) { awake--; glow.strength.value = mode === "walk" ? 0.12 : 0; pipeline.render(); viewer.frames++; }
+  if (awake > 0) { awake--; if (lite) renderer.render(scene, camera); else { glow.strength.value = mode === "walk" ? 0.12 : 0; pipeline.render(); } viewer.frames++; }
 });
 
 resize();

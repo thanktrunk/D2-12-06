@@ -10,8 +10,9 @@ const hash = (x, y, z = 0) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 6
 // nhiễu lặp được theo chu kỳ px, py
 function noise(x, y, px, py, s = 0) {
   const xi = Math.floor(x), yi = Math.floor(y), u = smooth(0, 1, x - xi), v = smooth(0, 1, y - yi);
-  const h = (a, b) => hash(((a % px) + px) % px, ((b % py) + py) % py, s);
-  return mix(mix(h(xi, yi), h(xi + 1, yi), u), mix(h(xi, yi + 1), h(xi + 1, yi + 1), u), v);
+  // chạy hàng chục triệu lần: không tạo hàm con để khỏi sinh rác bộ nhớ
+  const x0 = ((xi % px) + px) % px, x1 = (((xi + 1) % px) + px) % px, y0 = ((yi % py) + py) % py, y1 = (((yi + 1) % py) + py) % py;
+  return mix(mix(hash(x0, y0, s), hash(x1, y0, s), u), mix(hash(x0, y1, s), hash(x1, y1, s), u), v);
 }
 function fbm(u, v, px, py, oct, s = 0) {
   let a = 0.5, sum = 0, n = 0;
@@ -25,6 +26,7 @@ export function noise3(x, y, z) {
 }
 const rgb = (hex) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 
+let detail = 1; // 1 = đầy đủ; 0.5 = vân nhỏ một nửa mỗi chiều cho điện thoại, máy tính bảng
 function tex(data, n, srgb, metres) {
   const c = document.createElement("canvas"); c.width = c.height = n;
   c.getContext("2d").putImageData(new ImageData(data, n, n), 0, 0);
@@ -37,6 +39,7 @@ function tex(data, n, srgb, metres) {
 }
 // fn(u, v) → [r, g, b, cao, nhám]; metres = cạnh ô vân ngoài đời
 function pbr(n, metres, bump, fn) {
+  n *= detail; bump *= detail;
   const col = new Uint8ClampedArray(n * n * 4), nor = new Uint8ClampedArray(n * n * 4), rou = new Uint8ClampedArray(n * n * 4), H = new Float32Array(n * n);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const i = y * n + x, k = i * 4, p = fn(x / n, y / n);
@@ -109,7 +112,8 @@ function* textures() { // yield sau mỗi bộ vân để trang kịp vẽ tiế
 
 function painted(size, draw, alpha) {
   const c = document.createElement("canvas"); c.width = c.height = size; draw(c.getContext("2d"), size, rng(size + 7));
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!alpha) t.userData.mimeType = "image/jpeg"; return t;
+  let out = c; if (detail < 1) { out = document.createElement("canvas"); out.width = out.height = size * detail; out.getContext("2d").drawImage(c, 0, 0, out.width, out.height); c.width = c.height = 0; }
+  const t = new THREE.CanvasTexture(out); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!alpha) t.userData.mimeType = "image/jpeg"; return t;
 }
 const rugArt = (g, s, r) => { // tam giác/hình thang xám – vàng – kem có ô kẻ sọc như tấm thảm trong video
   const cols = ["#55535f", "#c39a35", "#ded6c4", "#8b8590", "#272a35", "#cbc1ae", "#6d6977"], w = s / 4, h = s / 9;
@@ -138,7 +142,8 @@ const clockArt = (g, s) => { g.fillStyle = "#3a2a20"; g.fillRect(0, 0, s, s); g.
 const meshArt = (g, s) => { g.clearRect(0, 0, s, s); g.fillStyle = "#15161a"; for (let i = 0; i < 16; i++) g.fillRect(0, (i * s) / 16, s, s / 27); for (let i = 0; i < 32; i++) g.fillRect((i * s) / 32, 0, s / 90, s); };
 
 const runAll = (g) => { for (;;) { const q = g.next(); if (q.done) return q.value; } };
-export async function prepareMaterials(onStep = () => {}) { // bản không chặn trang; onStep nhận 0..1
+export async function prepareMaterials(onStep = () => {}, scale = 1) { // bản không chặn trang; onStep nhận 0..1
+  detail = scale;
   const g = textures(); let i = 0, q;
   while (!(q = g.next()).done) { onStep(Math.min(1, i++ / 12)); await new Promise((r) => setTimeout(r, 16)); }
   return makeMaterials(q.value);
