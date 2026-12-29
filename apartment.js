@@ -1,6 +1,6 @@
 // Mô hình căn hộ dựng theo video IMG_9189.MOV và ảnh IMG_9190–9199. Đơn vị: mét.
 // Trục: +X = đông (phía TV), -Z = bắc (phía ban công / phòng làm việc), Y = lên.
-// Kích thước là ƯỚC LƯỢNG từ video; sửa ở WALLS / ROOMS khi có số đo thật.
+// Kích thước theo giấy tờ, số đo của chủ nhà và tỉ lệ trên mặt bằng: xem MEASUREMENTS.md. Tường vẽ mỏng 10 cm, giữ đúng số lọt lòng.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { makeMaterials, noise3, prepareMaterials, rng } from "./materials.js";
@@ -9,44 +9,65 @@ import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometr
 export { prepareMaterials };
 export const H = 2.7; // chiều cao trần
 export const HK = 2.61; // trần bếp hạ cấp, từ z = 4.3
-export const ceilAt = (x, z) => ((x < 3.9 && z > 4.3) || (x > 3.95 && z > 0 && z < 4.1) ? HK : H); // bếp và phòng ngủ chính có trần hạ
+export const ceilAt = (x, z) => ((x < 3.6 && z > 4.3) || (x > 3.65 && z > 0 && z < 4.1) ? HK : H); // bếp và phòng ngủ chính có trần hạ
 const T = 0.1; // độ dày tường
 
 // x0, z0, x1, z1 = mép sàn; view = vị trí mắt + điểm nhìn khi đi vào phòng
 // phòng làm việc theo số đo của chủ nhà: lọt lòng 2,97 m, bàn 1,37 m sát tường phải, cạnh bàn chạm mép cửa sổ
-const SL = 2.82, SR = SL + 2.97, DESK = 1.37; // mặt vách tủ âm tường, mặt tường phải, chiều dài bàn
+const SL = 2.58, SR = SL + 2.97, DESK = 1.37; // mặt vách tủ âm tường, mặt tường phải, chiều dài bàn
 const VX = SR + 0.05; // tim vách phòng làm việc | ban công phơi
+const ST = 2.36, VE = 6.85, NB = -2.8, LG = -1.95; // tim vách góc giặt | phòng làm việc, tim tường đông ban công phơi, tường bắc, lan can
 const WIN = [SR - DESK - 0.9, SR - DESK]; // cửa sổ rộng 0,9 m
 export const ROOMS = [
-  { id: "living", name: "Phòng khách", rect: [0, 0, 3.9, 7.5], floor: "marble", label: [1.95, 2.6], eye: [1.55, 6.25], look: [2.2, 1.25, 0] },
-  { id: "kitchen", name: "Bếp", label: [2.4, 6.2], eye: [1.6, 4.5], look: [3.2, 1.15, 7.2] },
-  { id: "hall", name: "Sảnh nhỏ", rect: [3.9, 4.1, 5.5, 5.25], floor: "marble", hidden: true },
-  { id: "master", name: "Phòng ngủ chính", rect: [3.9, 0, 7.4, 4.1], floor: "wood", label: [5.6, 1.9], eye: [4.85, 3.75], look: [6.3, 0.95, 0.4] },
-  { id: "study", name: "Phòng làm việc", rect: [2.6, -3.1, VX, 0], floor: "wood", label: [4.3, -1.6], eye: [3.2, -0.35], look: [4.9, 0.95, -3] },
-  { id: "bath1", name: "WC chung", rect: [3.95, 5.25, 5.5, 7.5], floor: "slate", label: [4.75, 6.4], eye: [5.0, 5.55], look: [4.55, 0.7, 7.4] },
-  { id: "bath2", name: "WC phòng ngủ", rect: [5.5, 4.1, 7.4, 7.5], floor: "slate", label: [6.45, 5.8], eye: [6.3, 4.4], look: [6.45, 0.8, 7.4] },
-  { id: "balcony", name: "Ban công cây", rect: [0, -2.2, 1.6, 0], floor: "tile", label: [0.8, -1.1], eye: [0.95, -0.2], look: [0.6, 1.0, -2.2] },
-  { id: "laundry", name: "Góc giặt", rect: [1.6, -2.2, 2.6, 0], floor: "tile", label: [2.1, -1.1], eye: [1.95, -0.8], look: [2.25, 0.75, -2.0] },
-  { id: "balcony2", name: "Ban công phơi", rect: [VX, -1.7, 7.4, 0], floor: "tile", label: [6.62, -0.85], eye: [6.8, -0.15], look: [6.6, 0.8, -1.7] },
+  { id: "living", name: "Phòng khách", rect: [0, 0, 3.6, 7.2], floor: "marble", label: [1.75, 2.6], eye: [1.75, 5.95], look: [2.0, 1.25, 0] },
+  { id: "kitchen", name: "Bếp", label: [2.2, 5.95], eye: [1.5, 4.25], look: [2.9, 1.15, 6.9] },
+  { id: "hall", name: "Sảnh nhỏ", rect: [3.6, 4.1, 4.95, 5.25], floor: "marble", hidden: true },
+  { id: "master", name: "Phòng ngủ chính", rect: [3.6, 0, 6.55, 4.1], floor: "wood", label: [5.1, 1.9], eye: [4.25, 3.75], look: [5.6, 0.95, 0.4] },
+  { id: "study", name: "Phòng làm việc", rect: [ST, NB, VX, 0], floor: "wood", label: [4.1, -1.45], eye: [3.0, -0.35], look: [4.7, 0.95, -2.7] },
+  { id: "bath1", name: "WC chung", rect: [3.65, 5.25, 4.95, 7.2], floor: "slate", label: [4.3, 6.2], eye: [4.55, 5.55], look: [4.15, 0.7, 7.1] },
+  { id: "bath2", name: "WC phòng ngủ", rect: [4.95, 4.1, 6.55, 7.2], floor: "slate", label: [5.75, 5.6], eye: [5.75, 4.4], look: [5.75, 0.8, 7.1] },
+  { id: "balcony", name: "Ban công cây", rect: [0, LG, 1.5, 0], floor: "tile", label: [0.75, -1], eye: [0.95, -0.2], look: [0.6, 1.0, -1.95] },
+  { id: "laundry", name: "Góc giặt", rect: [1.5, NB, ST, 0], floor: "tile", label: [1.93, -1.4], eye: [1.75, -1.1], look: [2.05, 0.75, -2.6] },
+  { id: "balcony2", name: "Ban công phơi", rect: [VX, LG, VE, 0], floor: "tile", label: [6.22, -0.95], eye: [6.1, -0.2], look: [6.1, 0.8, -1.9] },
 ];
 
 // [x0, z0, x1, z1, lỗ mở: [từ, đến, đáy, đỉnh] đo theo toạ độ dọc tường]
 const WALLS = [
-  [0, -2.2, 0, 7.5, [[5.9, 6.75, 0, 2.085, "redwood"]]], // tây – cửa chính
-  [0, 7.5, 7.4, 7.5], // nam
-  [7.4, -1.7, 7.4, 7.5], // đông
-  [0, 0, 7.4, 0, [[0.3, 1.35, 0, 2.35], [2.9, 3.7, 0, 2.1], [6.4, 7.2, 0, 2.35]]],
-  [1.6, -2.2, 1.6, 0, [[-1.75, -1.0, 0, 2.1], [-0.85, -0.2, 0.95, 2.2]]], // ban công | góc giặt
-  [1.6, -2.2, 2.6, -2.2, [[1.8, 2.4, 1.5, 2.3]]],
-  [2.6, -3.1, 2.6, 0],
-  [2.6, -3.1, VX, -3.1, [[...WIN, 0.7, 2.4]]], // cửa sổ phòng làm việc
-  [VX, -3.1, VX, 0],
-  [3.95, 0, 3.95, 4.1], // tường TV
-  [3.9, 4.1, 7.4, 4.1, [[4.45, 5.25, 0, 2.1], [5.92, 6.67, 0, 2.1]]],
-  [5.5, 4.1, 5.5, 7.5],
-  [3.9, 5.25, 5.5, 5.25, [[4.65, 5.35, 0, 2.1]]], // cửa WC chung
-  [3.95, 5.25, 3.95, 7.5],
+  [0, LG, 0, 7.2, [[5.55, 6.45, 0, 2.085, "redwood"]]], // tây – cửa chính, 1 m tính cả khung
+  [0, 7.2, 6.55, 7.2], // nam
+  [6.55, 0, 6.55, 7.2], // đông
+  [VE, LG, VE, 0], // đông, đoạn ban công lệch ra ngoài
+  [0, 0, VE, 0, [[0.1, 1.4, 0, 2.35], [2.74, 3.49, 0, 2.1], [5.7, 6.45, 0, 2.35]]], // cửa ban công cây 1,4 m tính cả khung
+  [1.5, NB, 1.5, 0, [[-1.75, -1.0, 0, 2.1], [-0.85, -0.2, 0.95, 2.2]]], // ban công | góc giặt
+  [1.5, NB, ST, NB, [[1.65, 2.2, 1.5, 2.3]]],
+  [ST, NB, ST, 0],
+  [ST, NB, VX, NB, [[...WIN, 0.7, 2.4]]], // cửa sổ phòng làm việc
+  [VX, NB, VX, 0],
+  [3.65, 0, 3.65, 1.14], [3.65, 2.94, 3.65, 4.1], // tường TV, chừa chỗ kệ âm tường phòng ngủ
+  [3.6, 4.1, 6.55, 4.1, [[3.9, 4.72, 0, 2.1], [5.2, 5.9, 0, 2.1]]],
+  [4.95, 4.1, 4.95, 7.2],
+  [3.6, 5.25, 4.95, 5.25, [[4.15, 4.85, 0, 2.1]]], // cửa WC chung
+  [3.65, 5.25, 3.65, 7.2],
 ];
+
+// Đồ đạc dựng theo toạ độ ban đầu trong từng món, rồi dời theo tường ở đây: [dx, dz].
+// Món phải khít tường dùng hàm: tấm lớn co giãn theo hàm, món nhỏ chỉ dời chỗ nên không méo.
+const lerp = (a, b, c, d) => (v) => c + ((v - a) * (d - c)) / (b - a);
+const BEP_Z = (z) => (z <= 6.72 ? 5.22 + (z - 5.22) * 0.8 : z - 0.3), TV_Z = lerp(0.8, 4.05, 1.14, 4.07), trai30 = (x) => x - 0.3;
+const MOVE = {
+  KeBinhHoa: [0, -0.06], QuatTreoTuong: [0, -0.38], BanAn: [lerp(0.08, 1.3, 0.08, 1.48), (z) => z - 0.38],
+  GheAn1: [0.1, -0.52], GheAn2: [0.1, -0.24], GheAn3: [0, -0.52], GheAn4: [0, -0.24], GheAn5: [0.12, -0.38],
+  BanLamViecKhach: [-0.13, 0], GheXoayPhongKhach: [-0.13, 0], DieuHoaKhach: [-0.13, 0], DongHo: [-0.13, 0], GuongDung: [-0.3, 0],
+  VachTV: [trai30, TV_Z], KeKhungGo: [trai30, TV_Z], VongXep: [-0.05, 0], QuatTran: [-0.1, 0], DenOpTran: [-0.1, -0.2],
+  TuBepDuoi: [trai30, BEP_Z], TuBepTren: [trai30, BEP_Z], ThungRacTreo: [-0.3, -0.3], DoTrenTuBep: [-0.3, -0.3], TuLanh: [-0.3, -0.3], KeGiay: [0, -0.3], ThamCua: [0, -0.42], ThamBep: [-0.3, -0.3],
+  CayNuocNong: [-0.27, 0],
+  GiuongNgu: [-0.85, 0], TabDauGiuong: [-0.85, 0], QuatDung: [-0.85, 0], ThamPhongNgu: [-0.75, 0], DieuHoaPhongNgu: [-0.45, 0], DoTreoSauCua: [-0.3, 0],
+  TuQuanAo: [lerp(4.02, 6.02, 3.71, 5.41), (z) => z], HocTuongPhongNgu: [(x) => x - 0.6, lerp(0.95, 2.95, 1.19, 2.89)],
+  BanPhongLamViec: [0, 0.3], KeSach: [-0.24, 0], QuatBan: [-0.24, 0], GheLuoi: [-0.24, 0.05], GheQuatHop: [-0.24, 0.3], DieuHoaPhongLamViec: [-0.24, 0.3], MocTreo: [-0.24, 0],
+  BonCauChung: [-0.4, -0.3], LavaboChung: [-0.3, -0.3], KeWCChung: [-0.4, -0.3], BonCauNgu: [-0.55, -0.17], LavaboNgu: [-0.55, -0.1], PhongTamKinh: [lerp(5.55, 7.35, 5, 6.5), (z) => z - 0.3],
+  CayBanCong: [lerp(0.05, 1.55, 0.05, 1.45), lerp(-2.15, 0, -1.9, 0)], GianPhoiTuong: [0, 0.05], MayGiat: [-0.24, -0.6], KeGocGiat: [(x) => (x < 1.95 ? 1.5 + (x - 1.6) * 0.6 : x - 0.24), (z) => z],
+  CucNongPhoi: [-0.55, 0],
+};
 
 /* ---------- dựng hình ---------- */
 // tidy: true = đủ món như ảnh nhưng xếp ngay ngắn; false = để lộn xộn y như ảnh chụp
@@ -137,6 +158,16 @@ export function createApartment({ materials, tidy = true, coarse = false } = {})
   function item(name, build, at) {
     parts = new Map(); solids = [];
     build();
+    const move = MOVE[name];
+    if (typeof move?.[0] === "function") {
+      const [fx, fz] = move, S = 0.36; // vật nhỏ hơn S mét: dời nguyên khối
+      for (const geos of parts.values()) for (const g of geos) {
+        g.computeBoundingBox(); const { min, max } = g.boundingBox, q = g.attributes.position, cx = (min.x + max.x) / 2, cz = (min.z + max.z) / 2, dx = fx(cx) - cx, dz = fz(cz) - cz, wx = max.x - min.x > S, wz = max.z - min.z > S;
+        for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i); q.setX(i, wx ? fx(x) : x + dx); q.setZ(i, wz ? fz(z) : z + dz); }
+        g.boundingBox = null;
+      }
+      solids = solids.map(([a, b, c, d]) => [fx(a), fx(b), fz(c), fz(d)]);
+    } else if (move) at = [(at?.[0] ?? 0) + move[0], (at?.[1] ?? 0) + move[1], at?.[2]];
     const g = new THREE.Group(); g.name = name;
     for (const [mat, geos] of parts) {
       const mesh = new THREE.Mesh(mergeVertices(mergeGeometries(geos)), mat);
@@ -165,8 +196,8 @@ export function createApartment({ materials, tidy = true, coarse = false } = {})
   });
   const ceiling = item("Tran", () => {
     for (const r of ROOMS) if (r.rect) { const [x0, z0, x1, z1] = r.rect; box(M.ceiling, x0 - 0.16, x1 + 0.16, H, H + 0.12, z0 - 0.16, z1 + 0.16); }
-    box(M.ceiling, 0.05, 3.9, HK, H + 0.01, 4.3, 7.45);
-    for (const [a, b, c, d] of [[4.0, 7.35, 0.05, 3.68], [4.0, 4.3, 3.68, 4.05], [5.4, 7.35, 3.68, 4.05]]) box(M.ceiling, a, b, HK, H + 0.01, c, d); // phòng ngủ: trần hạ, chừa hốc điều hoà
+    box(M.ceiling, 0.05, 3.6, HK, H + 0.01, 4.3, 7.15);
+    for (const [a, b, c, d] of [[3.7, 6.5, 0.05, 3.68], [3.7, 3.85, 3.68, 4.05], [4.95, 6.5, 3.68, 4.05], [3.4, 3.7, 1.19, 2.89]]) box(M.ceiling, a, b, HK, H + 0.01, c, d); // phòng ngủ: trần hạ, chừa hốc điều hoà
   });
   item("Tuong", () => {
     for (const [x0, z0, x1, z1, open = []] of WALLS) {
@@ -189,12 +220,14 @@ export function createApartment({ materials, tidy = true, coarse = false } = {})
     }
     // ốp gạch nâu nửa tường hai WC
     const w = 0.012;
-    for (const [x0, x1, z0, z1, door] of [[4.0, 5.45, 5.3, 7.45, [4.6, 5.4]], [5.55, 7.35, 4.15, 7.45, [5.87, 6.72]]]) {
+    for (const [x0, x1, z0, z1, door] of [[3.7, 4.9, 5.3, 7.15, [4.1, 4.9]], [5.0, 6.5, 4.15, 7.15, [5.15, 5.95]]]) {
       box(M.brownTile, x0, x0 + w, 0, 1.2, z0, z1); box(M.brownTile, x1 - w, x1, 0, 1.2, z0, z1); box(M.brownTile, x0, x1, 0, 1.2, z1 - w, z1);
       box(M.brownTile, x0, door[0], 0, 1.2, z0, z0 + w); box(M.brownTile, door[1], x1, 0, 1.2, z0, z0 + w);
     }
+    // hộp kỹ thuật trong WC phòng ngủ, theo bản vẽ
+    box(M.wall, 6.2, 6.5, 0, H, 4.15, 5.35); box(M.brownTile, 6.188, 6.2, 0, 1.2, 4.15, 5.362); box(M.brownTile, 6.188, 6.5, 0, 1.2, 5.35, 5.362); solid(6.2, 6.5, 4.15, 5.35);
     // sơn vàng ban công cây
-    box(M.balconyWall, 0.05, 0.06, 0, H, -2.2, -0.05); box(M.balconyWall, 1.54, 1.55, 0, H, -2.2, -1.8); for (const [a, b, c, d] of [[0, 0.95, -0.95, -0.05], [2.2, H, -0.95, -0.05], [0.95, 2.2, -0.15, -0.05], [2.1, H, -1.8, -0.95]]) box(M.balconyWall, 1.54, 1.55, a, b, c, d);
+    box(M.balconyWall, 0.05, 0.06, 0, H, LG, -0.05); box(M.balconyWall, 1.44, 1.45, 0, H, LG, -1.8); for (const [a, b, c, d] of [[0, 0.95, -0.95, -0.05], [2.2, H, -0.95, -0.05], [0.95, 2.2, -0.15, -0.05], [2.1, H, -1.8, -0.95]]) box(M.balconyWall, 1.44, 1.45, a, b, c, d);
   });
 
   sharp = false;
@@ -214,23 +247,23 @@ export function createApartment({ materials, tidy = true, coarse = false } = {})
     }
     for (const y of [0.25, 1.05, 1.85]) cyl(M.steel, 0.008, 0.008, 0.09, 0, y, 0.022);
   }, [hx, hz, ang]);
-  leaf("CuaChinh", 0, 6.746, 0.842, Math.PI / 2, M.redwood);
-  colliders.push({ x0: -0.05, x1: 0.05, z0: 5.85, z1: 6.8 });
-  leaf("CuaPhongLamViec", 2.9, -0.05, 0.8, Math.PI / 2 - 0.05);
-  leaf("CuaPhongNguChinh", 4.45, 4.05, 0.8, Math.PI / 2 + 0.1);
-  leaf("CuaWCChung", 5.35, 5.3, 0.7, -Math.PI / 2 - 0.02, M.trim, [0.2, 0.85]);
-  leaf("CuaWCNgu", 6.67, 4.15, 0.75, -Math.PI / 2 + 0.1);
-  leaf("CuaGiat", 1.66, -1.74, 0.36, 0.06, M.trim, [0.2, 1.9]);
-  leaf("CuaGiatGap", 1.66, -1.69, 0.36, 0.0, M.trim, [0.2, 1.9]);
+  leaf("CuaChinh", 0, 6.446, 0.892, Math.PI / 2, M.redwood);
+  colliders.push({ x0: -0.05, x1: 0.05, z0: 5.5, z1: 6.5 });
+  leaf("CuaPhongLamViec", 2.74, -0.05, 0.75, Math.PI / 2 - 0.05);
+  leaf("CuaPhongNguChinh", 3.9, 4.05, 0.82, Math.PI / 2 - 0.03);
+  leaf("CuaWCChung", 4.85, 5.3, 0.7, -Math.PI / 2 - 0.02, M.trim, [0.2, 0.85]);
+  leaf("CuaWCNgu", 5.9, 4.15, 0.7, -Math.PI / 2 + 0.1);
+  leaf("CuaGiat", 1.56, -1.74, 0.36, 0.06, M.trim, [0.2, 1.9]);
+  leaf("CuaGiatGap", 1.56, -1.69, 0.36, 0.0, M.trim, [0.2, 1.9]);
 
   const curtain = (mat, along, x0, x1, c, y0, y1) => {
     const w = x1 - x0, n = Math.round(w * 170), g = new THREE.PlaneGeometry(w, y1 - y0, n, 14), p = g.attributes.position, o = UR() * 9;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), t = 0.5 - p.getY(i) / (y1 - y0), ph = x * 62 + Math.sin(x * 11 + o) * 1.4 + Math.sin(t * 3 + x * 4 + o) * 0.35 * t; p.setZ(i, Math.sin(ph) * (0.022 + 0.026 * t) + Math.sin(x * 17 + o) * 0.012 * t); p.setX(i, x + Math.cos(ph) * 0.007); }
     g.computeVertexNormals(); const m = (x0 + x1) / 2; put(g, mat, along ? m : c, (y0 + y1) / 2, along ? c : m, 0, along ? 0 : Math.PI / 2);
   };
-  item("RemPhongKhach", () => { curtain(M.sheer, true, 0.07, 0.62, 0.14, 0.03, 2.5); curtain(M.sheer, true, 1.12, 1.5, 0.14, 0.03, 2.5); rod(M.white, 0.012, [0.05, 2.52, 0.14], [1.52, 2.52, 0.14]); });
-  item("RemPhongLamViec", () => { curtain(M.pink, true, WIN[0] - 0.3, WIN[0] + 0.2, -2.93, 0.1, 2.56); curtain(M.pink, true, WIN[1] - 0.36, WIN[1] - 0.03, -2.93, 0.1, 2.56); box(M.wall, 2.65, WIN[1] + 0.06, 2.56, H, -3.05, -2.8); });
-  item("RemPhongNgu", () => curtain(M.pink, true, 6.04, 6.42, 0.16, 0.03, 2.6));
+  item("RemPhongKhach", () => { curtain(M.sheer, true, 0.07, 0.5, 0.14, 0.03, 2.5); curtain(M.sheer, true, 1.1, 1.44, 0.14, 0.03, 2.5); rod(M.white, 0.012, [0.05, 2.52, 0.14], [1.47, 2.52, 0.14]); });
+  item("RemPhongLamViec", () => { curtain(M.pink, true, WIN[0] - 0.3, WIN[0] + 0.2, NB + 0.17, 0.1, 2.56); curtain(M.pink, true, WIN[1] - 0.36, WIN[1] - 0.03, NB + 0.17, 0.1, 2.56); box(M.wall, ST + 0.05, WIN[1] + 0.06, 2.56, H, NB + 0.05, NB + 0.3); });
+  item("RemPhongNgu", () => curtain(M.pink, true, 5.44, 5.72, 0.16, 0.03, 2.6));
   const windowFrame = (x0, x1, y0, y1, z, mull, trans) => {
     const f = 0.03;
     box(M.trim, x0, x1, y0, y0 + 0.05, z - f, z + f); box(M.trim, x0, x1, y1 - 0.05, y1, z - f, z + f);
@@ -238,17 +271,17 @@ export function createApartment({ materials, tidy = true, coarse = false } = {})
     for (const y of trans) box(M.trim, x0, x1, y - 0.025, y + 0.025, z - f, z + f);
     box(M.glass, x0, x1, y0, y1, z - 0.004, z + 0.004);
   };
-  item("CuaSo", () => windowFrame(...WIN, 0.7, 2.4, -3.1, [WIN[0] + 0.42], [1.2, 2.05]));
+  item("CuaSo", () => windowFrame(...WIN, 0.7, 2.4, NB, [WIN[0] + 0.42], [1.2, 2.05]));
   item("CuaBanCong", () => {
-    windowFrame(0.3, 1.35, 2.1, 2.35, 0, [], []); windowFrame(6.4, 7.2, 2.1, 2.35, 0, [], []);
-    for (const [x, z] of [[0.33, -0.5], [6.42, -0.45]]) { box(M.trim, x - 0.02, x + 0.02, 0.02, 0.1, z - 0.42, z + 0.42); box(M.trim, x - 0.02, x + 0.02, 2, 2.08, z - 0.42, z + 0.42); for (const s of [-0.4, 0.4]) box(M.trim, x - 0.02, x + 0.02, 0.02, 2.08, z + s - 0.03, z + s + 0.03); box(M.glass, x - 0.004, x + 0.004, 0.1, 2, z - 0.4, z + 0.4); }
+    windowFrame(0.1, 1.4, 2.1, 2.35, 0, [], []); windowFrame(5.7, 6.45, 2.1, 2.35, 0, [], []);
+    for (const [x, z] of [[0.13, -0.5], [5.72, -0.45]]) { box(M.trim, x - 0.02, x + 0.02, 0.02, 0.1, z - 0.42, z + 0.42); box(M.trim, x - 0.02, x + 0.02, 2, 2.08, z - 0.42, z + 0.42); for (const s of [-0.4, 0.4]) box(M.trim, x - 0.02, x + 0.02, 0.02, 2.08, z + s - 0.03, z + s + 0.03); box(M.glass, x - 0.004, x + 0.004, 0.1, 2, z - 0.4, z + 0.4); }
   });
   const railing = (x0, x1, z) => {
     box(M.rail, x0, x1, 1.15, 1.2, z - 0.03, z + 0.03); box(M.rail, x0, x1, 0.95, 0.98, z - 0.015, z + 0.015); box(M.rail, x0, x1, 0.08, 0.11, z - 0.015, z + 0.015);
     for (let x = x0 + 0.06; x < x1; x += 0.11) box(M.rail, x - 0.008, x + 0.008, 0, 1.15, z - 0.008, z + 0.008);
     solid(x0, x1, z - 0.05, z + 0.05);
   };
-  item("LanCan", () => { railing(0.05, 1.55, -2.2); railing(VX + 0.05, 7.35, -1.7); });
+  item("LanCan", () => { railing(0.05, 1.45, LG); railing(VX + 0.05, VE - 0.05, LG); });
 
   /* hàm dựng đồ dùng chung */
   const mug = (x, y, z, m = M.ceramic) => { lathe(m, [[0, 0.004], [0.028, 0], [0.036, 0.012], [0.038, 0.09], [0.035, 0.09], [0.033, 0.014], [0, 0.012]], x, y, z, 24); const g = new THREE.TorusGeometry(0.024, 0.005, 8, 16, 3.3); put(g, m, x + 0.036, y + 0.048, z, 0, 0, -1.65); };
@@ -354,7 +387,7 @@ export function createApartment({ materials, tidy = true, coarse = false } = {})
   item("GoiTrenSan", () => (tidy ? pillow(M.linen, 0.44, 0.44, 0.17, 0.58, 0.74, 2.9, 0, Math.PI / 2, 0.22) : pillow(M.linen, 0.48, 0.48, 0.17, 2.32, 0.09, 3.38, -Math.PI / 2, 0, 0.45)));
   item("Don", () => { cushion(M.navy, 0.5, 0.25, 0.42, 1.33, 0.34, 0.62, { r: 0.035, puff: 0.012, amp: 0.003 }); for (const x of [1.24, 1.42]) for (const z of [0.55, 0.69]) ball(M.navyDark, 0.013, x, 0.478, z); for (const x of [1.13, 1.53]) for (const z of [0.47, 0.77]) cyl(M.ash, 0.024, 0.016, 0.22, x, 0.11, z); solid(1.1, 1.56, 0.42, 0.82); }, or([-0.7, 0.58], undefined)); // nép giữa ghế xám và sofa, chừa lối ra ban công
   item("BanLamViecKhach", () => {
-    box(M.walnut, 1.62, 2.8, 0.72, 0.75, 0.08, 0.66); box(M.navyDark, 1.85, 2.6, 0.75, 0.753, 0.3, 0.62);
+    box(M.walnut, 1.6, 2.8, 0.72, 0.75, 0.06, 0.66); box(M.navyDark, 1.85, 2.6, 0.75, 0.753, 0.3, 0.62);
     for (const x of [1.7, 2.72]) for (const z of [0.15, 0.58]) rod(M.black, 0.02, [x + (x < 2 ? -0.03 : 0.03), 0, z], [x, 0.72, z]);
     monitor(2.17, 0.75, 0.24, 0.66); soft(M.steel, 0.32, 0.014, 0.22, 2.21, 0.762, 0.49, 0.006); box(M.black, 2.08, 2.34, 0.768, 0.7705, 0.41, 0.52); cbox(M.steel, 0.32, 0.21, 0.006, 2.21, 0.872, 0.352, -0.22); put(new THREE.PlaneGeometry(0.3, 0.19), M.laptop, 2.21, 0.873, 0.3565, -0.22); tube(M.rubber, [[1.95, 0.76, 0.2], [1.82, 0.77, 0.26], [1.76, 0.77, 0.16], [1.7, 0.5, 0.08], [1.75, 0.2, 0.09]], 0.004); tube(M.white, or([[2.42, 0.757, 0.12], [2.55, 0.757, 0.12], [2.7, 0.757, 0.12], [2.76, 0.757, 0.12]], [[2.5, 0.757, 0.5], [2.6, 0.757, 0.55], [2.72, 0.757, 0.5], [2.7, 0.757, 0.4]]), 0.003);
     cbox(M.steel, 0.32, 0.018, 0.22, 1.82, 0.77, 0.42, 0, or(0, 0.25)); cyl(M.black, 0.06, 0.07, 0.02, 2.63, 0.76, 0.35); rod(M.black, 0.012, [2.63, 0.76, 0.33], [2.63, 0.95, 0.33]); bowlFan(M.black, 2.63, 0.98, 0.37, 0.1);
@@ -366,7 +399,7 @@ export function createApartment({ materials, tidy = true, coarse = false } = {})
   item("GuongDung", () => { cbox(M.oak, 0.03, 1.6, 0.5, 3.8, 0.8, 0.42, 0, 0, -0.07); cbox(M.mirror, 0.03, 1.52, 0.43, 3.795, 0.8, 0.42, 0, 0, -0.07); });
   item("VachTV", () => { // theo ảnh IMG_9208: vách dày 30 cm, mặt vách phẳng với khung gỗ bên phải (at dời cả cụm 20 cm)
     const W = 3.8, Y = 1.9, face = -Math.PI / 2;
-    box(M.wall, W, 4.1, 0, H, 0.8, 2.8);
+    box(M.wall, W, W + 0.1, 0, H, 0.8, 2.8); for (const z of [0.8, 2.75]) box(M.wall, W + 0.1, 4.1, 0, H, z, z + 0.05); // sau vách là hốc kệ âm tường của phòng ngủ
     box(M.white, 3.55, W + 0.01, 1.85, Y, 0.8, 2.8); soft(M.white, 0.55, 0.05, 1.42, 3.825, 1.875, 3.45, 0.024); // kệ dài chạy xuyên khung gỗ, đầu bo tròn
     box(M.rail, 3.755, W, 1.03, 1.77, 1.37, 2.67); box(M.screen, 3.752, 3.757, 1.05, 1.762, 1.378, 2.662); sign("LG", "#3a3b3d", "#d8dadc", 0.05, 0.014, 3.7535, 1.04, 2.1, face);
     box(M.white, 3.42, W, 0.3, 0.57, 0.9, 2.75); box(M.oak, 3.4, W, 0.57, 0.6, 0.88, 2.77); box(M.oak, 3.4, W, 0.28, 0.6, 2.75, 2.78);
@@ -602,7 +635,7 @@ export function createApartment({ materials, tidy = true, coarse = false } = {})
   });
 
   item("OCamCongTac", () => {
-    for (const [x, y, z, a, sw] of [[1.6, 1.05, 0.05, 0, 0], [0.05, 1.32, 5.78, 1.5708, 1], [0.05, 1.18, 5.78, 1.5708, 1], [4.45, 1.2, 5.2, 3.1416, 1], [3.89, 0.45, 0.6, -1.5708, 0], [7.28, 0.72, 1.12, -1.5708, 0], [7.28, 0.6, 3.03, -1.5708, 0], [5.55, 1.16, 4.05, 3.1416, 1], [5.55, 1.1, 4.05, 3.1416, 1], [3.85, 1.25, -0.05, 3.1416, 1], [VX - 0.05, 0.35, -0.85, -1.5708, 0], [7.35, 1.2, 4.3, -1.5708, 1]]) socket(x, y, z, a, sw);
+    for (const [x, y, z, a, sw] of [[1.52, 1.05, 0.05, 0, 0], [0.05, 1.32, 5.42, 1.5708, 1], [0.05, 1.18, 5.42, 1.5708, 1], [4.04, 1.2, 5.2, 3.1416, 1], [3.59, 0.45, 0.6, -1.5708, 0], [6.43, 0.72, 1.12, -1.5708, 0], [6.43, 0.6, 3.03, -1.5708, 0], [4.93, 1.16, 4.05, 3.1416, 1], [4.93, 1.1, 4.05, 3.1416, 1], [3.6, 1.25, -0.05, 3.1416, 1], [VX - 0.05, 0.35, -0.85, -1.5708, 0], [6.2, 1.3, 4.3, -1.5708, 1]]) socket(x, y, z, a, sw);
   });
 
   /* ===== PHÒNG NGỦ CHÍNH ===== */
@@ -663,16 +696,16 @@ box(M.oak, 7.28, 7.35, 0, 1.08, 0.065, 3.95); for (const z of [1.02, 2.0, 2.98])
     solid(4.0, 6.03, 0.05, 0.66);
   });
   item("HocTuongPhongNgu", () => {
-    box(M.wall, 4.0, 4.3, 0, H, 0.66, 0.95); box(M.wall, 4.0, 4.3, 0, H, 2.95, 3.2); box(M.white, 4.0, 4.3, 1.47, 1.55, 0.95, 2.95);
+    box(M.wood, 4.0, 4.3, 0, 0.004, 0.95, 2.95); box(M.white, 4.0, 4.3, 1.47, 1.55, 0.95, 2.95);
     cyl(M.white, 0.02, 0.02, 1.2, 4.03, 2.3, 1.95, Math.PI / 2);
     box(M.black, 4.05, 4.08, 1.55, 1.87, 2.2, 2.7); box(M.navy, 4.08, 4.085, 1.59, 1.83, 2.25, 2.65);
     box(M.paper, 4.086, 4.089, 1.7, 1.8, 2.28, 2.62); for (let i = 0; i < 8; i++) ball([M.red, M.leaf, M.yellow][i % 3], 0.011, 4.09, 1.735 + (i % 2) * 0.035, 2.31 + i * 0.039, 1, 0.2, 1); // khung ảnh, hộp gỗ, cuộn giấy
     box(M.redwood, 4.1, 4.2, 1.55, 1.68, 2.3, 2.6); rod(M.white, 0.028, [4.15, 1.71, 2.36], [4.15, 1.71, 2.6]);
     cbox(M.redwood, 0.03, 0.4, 0.04, 4.08, 1.78, 1.9); cbox(M.redwood, 0.03, 0.04, 0.26, 4.08, 1.87, 1.9); pot(M.white, 4.15, 1.55, 2.0, 0.06, 0.12); fern(4.15, 1.66, 2.0, 8, 0.13, M.leaf); for (let i = 0; i < 14; i++) { const c = [4.15 + (R() - 0.5) * 0.13, 1.74 + R() * 0.09, 2 + (R() - 0.5) * 0.18]; for (let k = 0; k < 7; k++) blade(M.red, c, k * 0.9, 1.2 - (k % 2) * 0.5, -0.9, 0.032, 0.03, 3); }
     box(M.leafLight, 4.08, 4.2, 1.55, 1.75, 1.3, 1.52); box(M.ash, 4.08, 4.22, 1.55, 1.72, 1.05, 1.25);
-    box(M.white, 4.0, 4.38, 0.25, 0.52, 0.97, 2.93); box(M.oak, 4.0, 4.4, 0.52, 0.55, 0.96, 2.94);
-    for (let i = 0; i < 6; i++) cushion(i % 2 ? M.navyDark : M.navy, 0.28, 0.03, 0.34, 4.2 + or(0, 1) * R() * 0.02, 0.57 + i * 0.03, 2.62, { r: 0.014, puff: 0.004, amp: 0.006, f: 14 }); cushion(M.white, 0.2, 0.3, 0.3, 4.2, 0.7, or(2.15, 2.2), { r: 0.03, puff: 0.02, amp: or(0.015, 0.05), f: 10, seg: 0.022 }); cushion(M.blackCloth, 0.22, 0.38, 0.3, 4.2, 0.74, 1.62, { r: 0.09, puff: 0.03, amp: 0.02 });
-    solid(4.0, 4.4, 0.66, 3.2);
+    box(M.white, 4.0, 4.29, 0.25, 0.52, 0.97, 2.93); box(M.oak, 4.0, 4.3, 0.52, 0.55, 0.95, 2.95);
+    for (let i = 0; i < 6; i++) cushion(i % 2 ? M.navyDark : M.navy, 0.28, 0.03, 0.34, 4.15 + or(0, 1) * R() * 0.02, 0.57 + i * 0.03, 2.62, { r: 0.014, puff: 0.004, amp: 0.006, f: 14 }); cushion(M.white, 0.2, 0.3, 0.3, 4.16, 0.7, or(2.15, 2.2), { r: 0.03, puff: 0.02, amp: or(0.015, 0.05), f: 10, seg: 0.022 }); cushion(M.blackCloth, 0.22, 0.38, 0.3, 4.16, 0.74, 1.62, { r: 0.09, puff: 0.03, amp: 0.02 });
+    solid(4.0, 4.3, 0.95, 2.95);
   });
   item("DieuHoaPhongNgu", () => { acUnit(0, 2.38, 0); box(M.leafLight, 0.2, 0.27, 2.4, 2.46, 0.1, 0.1125); box(M.tealCloth, 0.3, 0.345, 2.4, 2.46, 0.1, 0.1125); }, [4.85, 3.94, Math.PI]); // trên cửa ra vào
   item("DoTreoSauCua", () => { rod(M.steel, 0.006, [4.02, 1.78, 3.35], [4.02, 1.78, 3.85]); cushion(M.blackCloth, 0.12, 1.15, 0.24, 4.09, 1.18, 3.5, { r: 0.05, puff: 0.02, amp: 0.02, f: 7, seg: 0.04 }); cushion(M.navyDark, 0.09, 0.85, 0.2, 4.08, 1.33, 3.74, { r: 0.04, puff: 0.02, amp: 0.02, f: 8, seg: 0.04 }); }); // áo khoác, túi đen sau cánh cửa
@@ -703,18 +736,18 @@ box(M.oak, 7.28, 7.35, 0, 1.08, 0.065, 3.95); for (const z of [1.02, 2.0, 2.98])
   woodChair("GheQuatHop", 3.2, -2.5, Math.PI + 0.7, () => { soft(M.cream, 0.42, 0.48, 0.12, 0, 0.72, 0.05, 0.055); tube(M.cream, [[-0.08, 0.95, 0.05], [-0.06, 1.01, 0.05], [0.06, 1.01, 0.05], [0.08, 0.95, 0.05]], 0.012, 16); bowlFan(M.grey, 0, 0.73, -0.06, 0.17); });
   item("TuPhongLamViec", () => { // tủ âm tường ngay sau cửa ra vào: vách dày ra tới F, cánh tủ phẳng với mặt vách
     const F = SL, a = -1.12, b = -0.1, m = (a + b) / 2;
-    box(M.wall, 2.64, F, 0, H, -3.05, a); box(M.wall, 2.64, F, 0, H, b, -0.05); box(M.wall, 2.64, F, 2.5, H, a, b); // vách quanh tủ
-    box(M.redwood, 2.64, F - 0.022, 0, 2.5, a, b); // lòng tủ, thấy qua khe cánh
+    box(M.wall, ST + 0.04, F, 0, H, NB + 0.05, a); box(M.wall, ST + 0.04, F, 0, H, b, -0.05); box(M.wall, ST + 0.04, F, 2.5, H, a, b); // vách quanh tủ
+    box(M.redwood, ST + 0.04, F - 0.022, 0, 2.5, a, b); // lòng tủ, thấy qua khe cánh
     for (const [y0, y1, mat] of [[0.02, 0.8, M.cream], [0.806, 1.94, M.cream], [1.946, 2.49, M.white]]) for (const [z0, z1, k] of [[a + 0.006, m - 0.002, -1], [m + 0.002, b - 0.006, 1]]) {
       box(mat, F - 0.02, F, y0, y1, z0, z1); const hy = y0 > 1.9 ? y0 + 0.09 : y0 > 0.5 ? 1.05 : y1 - 0.09, hz = m + k * 0.045; box(M.black, F - 0.002, F + 0.0008, hy - 0.05, hy + 0.05, hz - 0.012, hz + 0.012); // tay nắm khoét chìm
     }
-    solid(2.6, F, -3.05, -0.05);
+    solid(ST, F, NB + 0.05, -0.05);
   });
   item("DieuHoaPhongLamViec", () => acUnit(0, 2.3, 0), [2.93, -2.45, Math.PI / 2]);
   item("DenTuypPhongLamViec", () => { box(M.white, VX - 0.1, VX - 0.05, 2.3, 2.345, -2.05, -0.85); cyl(M.ceramic, 0.014, 0.014, 1.14, VX - 0.11, 2.32, -1.45, Math.PI / 2); });
   item("MocTreo", () => { box(M.steel, 3.76, 4.1, 1.88, 1.9, -0.056, -0.05); for (let i = 0; i < 6; i++) tube(M.steel, [[3.79 + i * 0.056, 1.89, -0.056], [3.79 + i * 0.056, 1.86, -0.085], [3.79 + i * 0.056, 1.885, -0.1]], 0.004, 8); });
   item("LenGo", () => { // len chân tường gỗ hai phòng ngủ
-    const h = 0.085, t = 0.018; for (const [a, b, c, d] of [[2.65, VX - 0.05, -3.05, -3.05 + t], [2.82, 2.82 + t, -3.05, -1.12], [VX - 0.05 - t, VX - 0.05, -3.05, -0.05], [3.76, VX - 0.05, -0.05 - t, -0.05], [4.0, 4.39, 4.05 - t, 4.05], [5.31, 5.86, 4.05 - t, 4.05], [6.73, 7.35, 4.05 - t, 4.05], [7.35 - t, 7.35, 0.05, 4.05]]) box(M.ash, a, b, 0, h, c, d);
+    const h = 0.085, t = 0.018; for (const [a, b, c, d] of [[SL, VX - 0.05, NB + 0.05, NB + 0.05 + t], [SL, SL + t, NB + 0.05, -1.12], [VX - 0.05 - t, VX - 0.05, NB + 0.05, -0.05], [3.55, VX - 0.05, -0.05 - t, -0.05], [3.7, 3.84, 4.05 - t, 4.05], [4.78, 5.14, 4.05 - t, 4.05], [5.96, 6.5, 4.05 - t, 4.05], [6.5 - t, 6.5, 0.05, 4.05]]) box(M.ash, a, b, 0, h, c, d);
   });
   item("MayHutBui", () => { soft(M.black, 0.24, 0.16, 0.26, 5.11, 0.08, -0.24, 0.05); cyl(M.white, 0.05, 0.05, 0.4, 5.12, 0.38, -0.22); tube(M.white, [[5.12, 0.5, -0.22], [5.12, 0.95, -0.16], [5.12, 1.08, -0.2], [5.12, 1.06, -0.3], [5.12, 0.96, -0.3]], 0.014, 20); }, [VX - 5.3, 0]);
 
@@ -733,7 +766,7 @@ box(M.oak, 7.28, 7.35, 0, 1.08, 0.065, 3.95); for (const z of [1.02, 2.0, 2.98])
     box(M.glass, 5.55, 6.4, 0.02, 1.95, 6.44, 6.45); box(M.glass, 6.45, 7.35, 0.02, 1.95, 6.44, 6.45); box(M.steel, 5.55, 7.35, 1.95, 1.98, 6.43, 6.46); rod(M.chrome, 0.012, [6.52, 0.9, 6.4], [6.52, 1.15, 6.4]);
     rod(M.chrome, 0.012, [6.4, 1.0, 7.41], [6.4, 2.1, 7.41]); rod(M.chrome, 0.012, [6.4, 2.1, 7.41], [6.4, 2.1, 7.15]); cyl(M.chrome, 0.1, 0.1, 0.02, 6.4, 2.08, 7.12);
     box(M.red, 6.95, 7.2, 0.18, 0.2, 7.05, 7.3); for (const x of [6.98, 7.17]) for (const z of [7.08, 7.27]) box(M.red, x - 0.015, x + 0.015, 0, 0.18, z - 0.015, z + 0.015);
-    cyl(M.white, 0.16, 0.13, 0.5, 7.12, 0.25, 6.2); box(M.black, 7.31, 7.34, 1.7, 1.73, 4.6, 5.1); solid(5.55, 7.35, 6.4, 6.5);
+    cyl(M.white, 0.16, 0.13, 0.5, 7.12, 0.25, 6.2); box(M.black, 6.95, 6.98, 1.7, 1.73, 4.75, 5.35); solid(5.55, 7.35, 6.4, 6.5);
   });
 
   /* ===== BAN CÔNG & GÓC GIẶT ===== */
@@ -772,20 +805,20 @@ box(M.oak, 7.28, 7.35, 0, 1.08, 0.065, 3.95); for (const z of [1.02, 2.0, 2.98])
   });
   item("BanCongPhoi", () => {
     // tường vàng, dầm trên, lưới an toàn: dây dọc + 4 thanh ngang + lưới xanh
-    box(M.balconyWall, VX + 0.05, VX + 0.06, 0, H, -1.75, -0.05); box(M.balconyWall, 7.34, 7.35, 0, H, -1.7, -0.05); box(M.balconyWall, VX + 0.05, 7.35, 2.42, H, -1.76, -1.66);
-    put(new THREE.PlaneGeometry(7.34 - VX - 0.06, 2.36), M.net, (VX + 7.4) / 2, 1.24, -1.765); for (let x = VX + 0.12; x < 7.33; x += 0.085) rod(M.steel, 0.0018, [x, 0.06, -1.74], [x, 2.42, -1.74]); for (const y of [0.75, 1.2, 1.62, 2.05]) rod(M.steel, 0.003, [VX + 0.06, y, -1.735], [7.34, y, -1.735]);
+    box(M.balconyWall, VX + 0.05, VX + 0.06, 0, H, -2, -0.05); box(M.balconyWall, 6.79, 6.8, 0, H, -1.95, -0.05); box(M.balconyWall, VX + 0.05, 6.8, 2.42, H, -2.01, -1.91);
+    put(new THREE.PlaneGeometry(6.79 - VX - 0.06, 2.36), M.net, (VX + 6.85) / 2, 1.24, -2.015); for (let x = VX + 0.12; x < 6.78; x += 0.085) rod(M.steel, 0.0018, [x, 0.06, -1.99], [x, 2.42, -1.99]); for (const y of [0.75, 1.2, 1.62, 2.05]) rod(M.steel, 0.003, [VX + 0.06, y, -1.985], [6.79, y, -1.985]);
     // giàn phơi chữ X, khớp nhựa kem
-    const cx = 6.5, w = 0.32;
+    const cx = 6.17, w = 0.32;
     for (const z of [-1.5, -0.95]) { for (const s of [-1, 1]) { rod(M.steel, 0.012, [cx - s * w, 0.03, z], [cx + s * w * 0.95, 1.25, z]); cyl(M.cream, 0.016, 0.018, 0.05, cx - s * w, 0.025, z); cbox(M.cream, 0.035, 0.14, 0.035, cx - s * 0.03, 0.56, z, 0, 0, -s * 0.53); cbox(M.cream, 0.035, 0.14, 0.035, cx + s * 0.04, 0.68, z, 0, 0, -s * 0.53); ball(M.cream, 0.026, cx + s * w * 0.95, 1.25, z); } ball(M.cream, 0.042, cx, 0.62, z, 1, 1, 0.6); }
     for (const s of [-1, 1]) rod(M.steel, 0.011, [cx + s * w * 0.95, 1.25, -1.5], [cx + s * w * 0.95, 1.25, -0.95]); rod(M.steel, 0.009, [cx, 0.62, -1.5], [cx, 0.62, -0.95]);
     tube(M.white, [[cx + 0.05, 0.66, -1.42], [cx + 0.26, 0.68, -1.42], [cx + 0.26, 0.68, -1.07], [cx + 0.05, 0.66, -1.07]], 0.004, 40, true); for (let i = 1; i < 5; i++) rod(M.white, 0.0025, [cx + 0.05, 0.66, -1.42 + i * 0.07], [cx + 0.26, 0.68, -1.42 + i * 0.07]);
     // thùng xốp vàng, bình xịt, xô, bìa các-tông, dép
-    soft(M.yellow, 0.33, 0.27, 0.45, 7.165, 0.135, -0.625, 0.02); soft(M.yellow, 0.345, 0.085, 0.465, 7.165, 0.32, -0.625, 0.02); box(M.leafLight, 6.99, 7.34, 0.262, 0.28, -0.856, -0.394); box(M.red, 6.99, 7.34, 0.1, 0.13, -0.856, -0.394);
-    cyl(M.white, 0.034, 0.034, 0.18, 7.2, 0.453, -0.5); cyl(M.white, 0.026, 0.026, 0.045, 7.2, 0.565, -0.5); cyl(M.blue, 0.0346, 0.0346, 0.07, 7.2, 0.44, -0.5); if (tidy) { cyl(M.black, 0.032, 0.032, 0.17, 7.2, 0.448, -0.6); cyl(M.white, 0.03, 0.03, 0.05, 7.2, 0.558, -0.6); } else { cyl(M.black, 0.032, 0.032, 0.17, 7.1, 0.395, -0.66, Math.PI / 2, 0, 0.5); cyl(M.white, 0.03, 0.03, 0.05, 7.05, 0.395, -0.76, Math.PI / 2, 0, 0.5); }
-    lathe(M.white, [[0, 0], [0.1, 0], [0.14, 0.3], [0.145, 0.3], [0.13, 0.29], [0.095, 0.02], [0, 0.02]], 7.15, 0, -1.15, 6); for (let i = 0; i < 3; i++) (tidy ? cbox(M.kraft, 0.16, 0.05, 0.05, 7.15, 0.27, -1.21 + i * 0.06) : cbox(M.kraft, 0.16, 0.04, 0.06, 7.12 + i * 0.03, 0.29 + i * 0.02, -1.17 + i * 0.04, 0.3, i, 0.4));
-    lathe(M.tealCloth, [[0.1, 0], [0.13, 0.24], [0.135, 0.24]], 7.18, 0, -1.5); cbox(M.kraft, 0.02, 0.62, 0.45, VX + 0.17, 0.31, -1.225, 0, 0, 0.12); cbox(M.rail, 0.02, 0.6, 0.4, VX + 0.14, 0.3, -1.225, 0, 0, 0.12);
-    for (const [x, z, a] of or([[6.7, -0.34, 0], [6.82, -0.34, 0]], [[6.8, -0.36, 1.35], [6.86, -0.24, 1.45]])) { const g = new THREE.SphereGeometry(1, 20, 10); g.scale(0.047, 0.016, 0.13); put(g, M.black, x, 0.017, z, 0, a); const b = new THREE.TorusGeometry(0.046, 0.014, 8, 16, Math.PI); b.scale(1, 0.9, 4); put(b, M.black, x, 0.015, z, 0, a); }
-    solid(6.16, 6.84, -1.52, -0.93); solid(6.99, 7.35, -0.86, -0.39);
+    soft(M.yellow, 0.33, 0.27, 0.45, 6.615, 0.135, -0.625, 0.02); soft(M.yellow, 0.345, 0.085, 0.465, 6.615, 0.32, -0.625, 0.02); box(M.leafLight, 6.44, 6.79, 0.262, 0.28, -0.856, -0.394); box(M.red, 6.44, 6.79, 0.1, 0.13, -0.856, -0.394);
+    cyl(M.white, 0.034, 0.034, 0.18, 6.65, 0.453, -0.5); cyl(M.white, 0.026, 0.026, 0.045, 6.65, 0.565, -0.5); cyl(M.blue, 0.0346, 0.0346, 0.07, 6.65, 0.44, -0.5); if (tidy) { cyl(M.black, 0.032, 0.032, 0.17, 6.65, 0.448, -0.6); cyl(M.white, 0.03, 0.03, 0.05, 6.65, 0.558, -0.6); } else { cyl(M.black, 0.032, 0.032, 0.17, 6.55, 0.395, -0.66, Math.PI / 2, 0, 0.5); cyl(M.white, 0.03, 0.03, 0.05, 6.5, 0.395, -0.76, Math.PI / 2, 0, 0.5); }
+    lathe(M.white, [[0, 0], [0.1, 0], [0.14, 0.3], [0.145, 0.3], [0.13, 0.29], [0.095, 0.02], [0, 0.02]], 6.6, 0, -1.15, 6); for (let i = 0; i < 3; i++) (tidy ? cbox(M.kraft, 0.16, 0.05, 0.05, 6.6, 0.27, -1.21 + i * 0.06) : cbox(M.kraft, 0.16, 0.04, 0.06, 6.57 + i * 0.03, 0.29 + i * 0.02, -1.17 + i * 0.04, 0.3, i, 0.4));
+    lathe(M.tealCloth, [[0.1, 0], [0.13, 0.24], [0.135, 0.24]], 6.63, 0, -1.5); cbox(M.kraft, 0.02, 0.62, 0.45, VX + 0.17, 0.31, -1.225, 0, 0, 0.12); cbox(M.rail, 0.02, 0.6, 0.4, VX + 0.14, 0.3, -1.225, 0, 0, 0.12);
+    for (const [x, z, a] of or([[6.1, -0.34, 0], [6.22, -0.34, 0]], [[6.2, -0.36, 1.35], [6.26, -0.24, 1.45]])) { const g = new THREE.SphereGeometry(1, 20, 10); g.scale(0.047, 0.016, 0.13); put(g, M.black, x, 0.017, z, 0, a); const b = new THREE.TorusGeometry(0.046, 0.014, 8, 16, Math.PI); b.scale(1, 0.9, 4); put(b, M.black, x, 0.015, z, 0, a); }
+    solid(5.83, 6.51, -1.52, -0.93); solid(6.44, 6.8, -0.86, -0.39);
   });
   item("CucNongPhoi", () => { // hai cục nóng chồng nhau, gắn tường đông, quạt thổi về tây
     for (const y of [1.45, 2.1]) {
@@ -797,7 +830,7 @@ box(M.oak, 7.28, 7.35, 0, 1.08, 0.065, 3.95); for (const z of [1.02, 2.0, 2.98])
   }, [7.13, -1.08, -Math.PI / 2]);
 
   /* đèn trần (phần nhìn thấy) */
-  const lampSpots = [[1.1, 1.2], [2.8, 1.2], [0.93, 4.9], [2.86, 4.85], [4.7, 4.65], [5.6, 2.2], [4.3, -1.5], [4.75, 6.3], [6.45, 5.3], [0.8, -1.1], [2.1, -0.8]];
+  const lampSpots = [[1.1, 1.2], [2.5, 1.2], [0.93, 4.6], [2.56, 4.6], [4.3, 4.65], [5.1, 2.2], [4.05, -1.4], [4.3, 6.1], [5.65, 5.3], [0.75, -1], [1.93, -1]];
   const lamps = item("DenTran", () => lampSpots.forEach(([x, z]) => { cyl(M.lamp, 0.048, 0.048, 0.008, x, ceilAt(x, z) - 0.006, z, 0, 0, 0, 28); put(new THREE.TorusGeometry(0.056, 0.007, 8, 32), M.white, x, ceilAt(x, z) - 0.004, z, Math.PI / 2); }));
 
   return { root, ceiling, lamps, lampSpots, colliders, materials: M };
